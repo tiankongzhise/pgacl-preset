@@ -22,6 +22,8 @@
 | 2026-12-04 | Windows 冒烟（.smoke，:18080） | pem/db 自动生成、setx 持久化、初始密码打印、登录 401/200、静态资产 200 |
 | 2026-12-04 | `go run ./tooling/pgtest`（真实阿里云 RDS PG 18.6） | **35/35 通过**：建项目/正向隔离/public 收口/未来表默认权限/四粒度矩阵/序列连带/收敛重放/边界负例/删除项目；库与角色清单精确回到基线（零影响实证） |
 | 2026-12-04 | `node --check web/app.js` | 语法通过 |
+| 2026-12-04 | push 前守卫扫描 | 无 AI 署名；单一作者 notebook <tiankongzhise@163.com>；远端空仓库 |
+| 2026-12-04 | `git push -u origin main` | 成功（SSH 别名 github-tk） |
 
 （后续实测结果追加于此）
 
