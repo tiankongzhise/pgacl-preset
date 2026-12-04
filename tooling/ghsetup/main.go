@@ -104,6 +104,22 @@ func main() {
 		}
 		json.Unmarshal(data, &u)
 		fmt.Println("token 有效，登录名:", u.Login)
+	case "api":
+		// api <GET路径> 通用只读查询，原样输出响应体（仅用于本机脚本消费）
+		if len(os.Args) < 3 {
+			fmt.Fprintln(os.Stderr, "用法: ghsetup api <路径，如 /repos/o/r/actions/runs>")
+			os.Exit(2)
+		}
+		data, status, err := ghAPI(token, "GET", os.Args[2], nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "api 失败 err=%v\n", err)
+			os.Exit(1)
+		}
+		if status >= 300 {
+			fmt.Fprintf(os.Stderr, "api status=%d body=%s\n", status, data)
+			os.Exit(1)
+		}
+		fmt.Println(string(data))
 
 	case "create-repo":
 		if len(os.Args) < 3 {

@@ -37,6 +37,7 @@ bash scripts/build.sh
 
 ## 文档
 
+- **使用：`docs/USER_GUIDE.md`（用户手册）**；**部署：`docs/DEPLOYMENT.md`（Linux 生产部署）**
 - 需求：`docs/PRD.md`；架构与授权实现细节：`docs/ARCHITECTURE.md`
 - 开发/构建/联调红线：`docs/DEVELOPMENT.md`；验收：`docs/TEST_PLAN.md`
 - 协作规则入口：`AGENTS.md`

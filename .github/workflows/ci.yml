@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 静态检查（秘密扫描/gofmt/vet/链接）
+        run: bash scripts/check_docs.sh
+
+      - name: 单元测试
+        run: go test ./cmd/... ./internal/...
+
+      - name: Linux 真实冒烟（本 job 即真实 Linux 环境验证）
+        run: |
+          set -e
+          mkdir -p /tmp/smoke
+          cp -r web /tmp/smoke/web
+          CGO_ENABLED=0 go build -o /tmp/smoke/pgacl-preset ./cmd/pgacl-preset
+          cd /tmp/smoke
+          PGACL_ADDR=127.0.0.1:18099 ./pgacl-preset > smoke.log 2>&1 &
+          for i in $(seq 1 20); do
+            curl -sf http://127.0.0.1:18099/ > /dev/null 2>&1 && break
+            sleep 0.5
+          done
+          echo "--- 首页 200 且为 SPA ---"
+          curl -sf http://127.0.0.1:18099/ | grep -q "app.js"
+          echo "--- 静态资产带 no-cache ---"
+          curl -sI http://127.0.0.1:18099/app.js | grep -qi "cache-control: no-cache"
+          echo "--- pem 自动生成且 0600 ---"
+          test "$(stat -c %a pgacl.pem)" = "600"
+          echo "--- 初始密码仅打印一次到 stderr ---"
+          grep -q "初始管理员凭据" smoke.log
+          echo "--- 错误密码 401 ---"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"wrong"}' http://127.0.0.1:18099/api/login)
+          test "$code" = "401"
+          echo "--- 正确初始密码 200 ---"
+          pw=$(grep '密码:' smoke.log | head -1 | awk '{print $2}')
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' \
+            -d "{\"username\":\"admin\",\"password\":\"$pw\"}" http://127.0.0.1:18099/api/login)
+          test "$code" = "200"
+          echo "LINUX SMOKE ALL OK"
+
+      - name: Windows 交叉编译验证
+        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o /tmp/pgacl-preset.exe ./cmd/pgacl-preset

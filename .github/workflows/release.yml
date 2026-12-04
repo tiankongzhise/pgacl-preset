@@ -1,0 +1,43 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 构建双平台产物
+        run: bash scripts/build.sh
+
+      - name: 打包（二进制 + web/ 同目录结构）
+        run: |
+          cd dist
+          mkdir -p linux-pkg windows-pkg
+          cp pgacl-preset-linux-amd64 linux-pkg/pgacl-preset
+          cp -r web linux-pkg/web
+          cp pgacl-preset.exe windows-pkg/pgacl-preset.exe
+          cp -r web windows-pkg/web
+          tar czf ../pgacl-preset-linux-amd64.tar.gz -C linux-pkg .
+          zip -qr ../pgacl-preset-windows-amd64.zip windows-pkg/
+          ls -la ../*.tar.gz ../*.zip
+
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            pgacl-preset-linux-amd64.tar.gz pgacl-preset-windows-amd64.zip
