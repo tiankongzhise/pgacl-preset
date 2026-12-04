@@ -36,6 +36,7 @@
 | 2026-12-04 | 默认权限提示文案变更后：`node --check web/app.js` / `bash scripts/check_docs.sh` | 通过；UI 明确仅项目管理员 `<db>_admin` 建表触发默认权限 |
 | 2026-12-04 | 连接信息展示变更后：`node --check web/app.js` | 通过；预设/项目详情新增「数据库地址」「端口」独立行并保留原「主机 host:port」行 |
 | 2026-12-04 | 本轮 UI 修正提交前：`go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；dist/ 双平台产物重建成功 |
+| 2026-12-04 | CR-0001 授权矩阵未保存提醒：mock API 浏览器实测 + `go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 通过：勾选后出现未生效警告、还原后消失、保存后消失；dirty 切 tab 弹窗，「留在当前标签」保留编辑态，「丢弃并切换」后原账号恢复已保存状态；批量操作也触发警告；dist/ 双平台产物重建成功 |
 
 （后续实测结果追加于此）
 

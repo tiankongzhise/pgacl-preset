@@ -131,5 +131,11 @@ label.field span { display: block; margin-bottom: 4px; color: #555; font-size: 1
 
 /* 审计降级警告卡 */
 .warn-card { border-left: 4px solid #e6a23c; background: #fdf6ec; }
+.unsaved-warning, .modal-warning {
+  border-left: 4px solid #e6a23c; background: #fdf6ec; color: #8a5a00;
+  padding: 9px 12px; line-height: 1.55;
+}
+.unsaved-warning { margin: 8px 0 12px; font-size: 13px; font-weight: 600; }
+.modal-warning p + p { margin-top: 6px; }
 #topbar a.link { color: #2f6fed; text-decoration: none; font-size: 13px; cursor: pointer; }
 #topbar a.link:hover { text-decoration: underline; }

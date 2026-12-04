@@ -49,6 +49,7 @@ maintenance 库（默认 postgres）、sslmode（disable/prefer/require，默认
 - 权限矩阵：行 = public schema 下的表（实时从 PG 查询），列 = SELECT/INSERT/UPDATE/DELETE。
 - 另有一行「未来新表默认权限」（ALTER DEFAULT PRIVILEGES），同样四列。
 - 保存 → 后端全量重放该账号授权（先 REVOKE ALL 再按配置 GRANT），保证收敛。
+- 矩阵编辑态与已保存态明确区分：任何未保存修改显示显著警告；存在未保存修改时切换账号标签页需确认，确认切换则丢弃未保存修改。
 - 写权限（INSERT/UPDATE/DELETE 任一）自动连带相关序列 USAGE+SELECT。
 - 操作：重置密码、删除账号（DROP ROLE 前 REVOKE 收尾）。
 

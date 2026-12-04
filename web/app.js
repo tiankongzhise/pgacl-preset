@@ -64,13 +64,14 @@ function copyText(text) {
 }
 
 // ---------- 弹窗 ----------
-function openModal(title, bodyNode, onOk, okLabel) {
+function openModal(title, bodyNode, onOk, okLabel, cancelLabel) {
   $('#modal-title').textContent = title;
   const body = $('#modal-body');
   body.innerHTML = '';
   body.appendChild(bodyNode);
   $('#modal-error').classList.add('hidden');
   $('#modal-ok').textContent = okLabel || '确定';
+  $('#modal-cancel').textContent = cancelLabel || '取消';
   $('#modal-mask').classList.remove('hidden');
   return new Promise((resolve) => {
     $('#modal-ok').onclick = async () => {
@@ -492,7 +493,21 @@ async function renderProject(id) {
     const tabbar = el('div', { class: 'tabbar' });
     const pane = el('div');
     const built = {};
+    let current = null;
     async function select(a, btn) {
+      if (current && current.account.id === a.id) return;
+      if (current) {
+        const currentCard = built[current.account.id];
+        if (currentCard && currentCard.isDirty()) {
+          const body = el('div', { class: 'modal-warning' }, [
+            el('p', { text: `当前对 ${current.account.username} 的授权修改尚未保存，并不会生效。` }),
+            el('p', { text: `切换到 ${a.username} 将丢弃这些未保存修改。` }),
+          ]);
+          const leave = await openModal('存在未保存授权修改', body, async () => true, '丢弃并切换', '留在当前标签');
+          if (!leave) return;
+          currentCard.discard();
+        }
+      }
       tabbar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       pane.textContent = '';
@@ -501,7 +516,8 @@ async function renderProject(id) {
         built[a.id] = await buildGrantsCard(id, a, tables, project.db_name);
       }
       pane.textContent = '';
-      pane.appendChild(built[a.id]);
+      pane.appendChild(built[a.id].node);
+      current = { account: a, button: btn };
     }
     customs.forEach((a, i) => {
       const btn = el('button', {
@@ -665,6 +681,11 @@ async function buildGrantsCard(projectID, account, tables, dbName) {
     class: 'section-desc',
     text: `勾选即授权。筛选：直接输入按包含匹配；或用通配符——user_* 前缀、*_log 后缀、*log* 包含、? 单字符，逗号分隔多组。列头「全/反/清」只作用于当前筛选出的行。「未来新表默认权限」只对项目管理员账号 ${adminRole} 之后创建的表自动生效；postgres 或其他角色创建的表不会自动授权。`,
   }));
+  const dirtyWarn = el('div', {
+    class: 'unsaved-warning hidden',
+    text: `当前对 ${account.username} 的修改尚未保存，并不会生效。点击「保存授权」后才会应用到 PostgreSQL。`,
+  });
+  card.appendChild(dirtyWarn);
 
   // 行状态：tr 引用 + 四个复选框，筛选只控制显示，不影响已勾选状态
   const rows = [];
@@ -707,6 +728,7 @@ async function buildGrantsCard(projectID, account, tables, dbName) {
       else if (op === 'none') box.checked = false;
       else if (op === 'invert') box.checked = !box.checked;
     }
+    refreshDirty();
   }
   function bulkHeader(label, colKey) {
     const mkBtn = (text, op, title) => el('button', {
@@ -754,6 +776,51 @@ async function buildGrantsCard(projectID, account, tables, dbName) {
     ]),
     el('td', {}, [ds]), el('td', {}, [di]), el('td', {}, [du]), el('td', {}, [dd]),
   ]));
+  function snapshotState() {
+    return {
+      tables: rows.map(r => ({
+        name: r.name,
+        cs: r.cs.checked, ci: r.ci.checked,
+        cu: r.cu.checked, cd: r.cd.checked,
+      })),
+      defaults: {
+        cs: ds.checked, ci: di.checked,
+        cu: du.checked, dd: dd.checked,
+      },
+    };
+  }
+  function sameState(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  function restoreState(state) {
+    const byName = {};
+    for (const t of state.tables) byName[t.name] = t;
+    for (const r of rows) {
+      const s = byName[r.name];
+      if (!s) continue;
+      r.cs.checked = s.cs;
+      r.ci.checked = s.ci;
+      r.cu.checked = s.cu;
+      r.cd.checked = s.cd;
+    }
+    ds.checked = state.defaults.cs;
+    di.checked = state.defaults.ci;
+    du.checked = state.defaults.cu;
+    dd.checked = state.defaults.dd;
+    refreshDirty();
+  }
+  let savedState = snapshotState();
+  let dirty = false;
+  function refreshDirty() {
+    dirty = !sameState(snapshotState(), savedState);
+    dirtyWarn.classList.toggle('hidden', !dirty);
+  }
+  function watch(box) {
+    box.addEventListener('change', refreshDirty);
+  }
+  for (const r of rows) [r.cs, r.ci, r.cu, r.cd].forEach(watch);
+  [ds, di, du, dd].forEach(watch);
+
   table.appendChild(tbody);
   card.appendChild(table);
   applyFilter();
@@ -773,14 +840,21 @@ async function buildGrantsCard(projectID, account, tables, dbName) {
           can_update: du.checked, can_delete: dd.checked,
         },
       };
+      const submittedState = snapshotState();
       try {
         await api('PUT', `/api/accounts/${account.id}/grants`, payload);
+        savedState = submittedState;
+        refreshDirty();
         toast('授权已保存并应用');
       } catch (e) { toast(e.message, true); } finally { saveBtn.disabled = false; }
     },
   });
   card.appendChild(el('div', { class: 'toolbar', style: 'margin-top:12px' }, [saveBtn]));
-  return card;
+  return {
+    node: card,
+    isDirty: () => dirty,
+    discard: () => restoreState(savedState),
+  };
 }
 
 // ---------- 顶栏 ----------
