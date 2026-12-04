@@ -25,6 +25,8 @@
 | 2026-12-04 | push 前守卫扫描 | 无 AI 署名；单一作者 notebook <tiankongzhise@163.com>；远端空仓库 |
 | 2026-12-04 | 矩阵筛选/批量功能浏览器实测（30 表夹具项目 uimo） | 通配符 `user_*` 精确过滤 10/30；列头「全/反」批量严格作用于筛选行（user 行 20 勾选、log/order 行 0）；保存后经 API 复核 10 表 SELECT+INSERT 精确落库、零误授 |
 | 2026-12-04 | 白屏 bug 回归修复（`boot()` 在 hash 已是 `#/login` 时不触发 `route()`） | 修复后登录页/项目页/矩阵渲染实测正常 |
+| 2026-12-04 | 筛选匹配模式实测（页面内 eval） | 纯文本包含/`*_01` 后缀/`user_*` 前缀/多组逗号分隔全部正确；确认「只能左匹配」为浏览器缓存旧版资产所致 |
+| 2026-12-04 | 静态资产 `Cache-Control: no-cache`（curl 实测） | `/` 与 `/app.js` 均带 header；`If-Modified-Since` 重验证正确返回 304 |
 | 2026-12-04 | `git push -u origin main` | 成功（SSH 别名 github-tk） |
 
 （后续实测结果追加于此）

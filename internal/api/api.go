@@ -53,17 +53,22 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/accounts/{id}/grants", s.withAuth(s.getGrants))
 	mux.HandleFunc("PUT /api/accounts/{id}/grants", s.withAuth(s.putGrants))
 
-	// 静态前端：hash 路由 SPA，只需根路径与三个资产
-	mux.Handle("GET /web/", http.StripPrefix("/web/", http.FileServer(http.Dir(s.webDir))))
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, s.webDir+"/index.html")
-	})
-	mux.HandleFunc("GET /app.js", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, s.webDir+"/app.js")
-	})
-	mux.HandleFunc("GET /style.css", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, s.webDir+"/style.css")
-	})
+	// 静态前端：hash 路由 SPA，只需根路径与三个资产。
+	// no-cache：强制重验证（未变则 304），防止升级部署后浏览器长期持有旧版资产。
+	serveStatic := func(name string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeFile(w, r, s.webDir+"/"+name)
+		}
+	}
+	webFiles := http.StripPrefix("/web/", http.FileServer(http.Dir(s.webDir)))
+	mux.Handle("GET /web/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		webFiles.ServeHTTP(w, r)
+	}))
+	mux.HandleFunc("GET /{$}", serveStatic("index.html"))
+	mux.HandleFunc("GET /app.js", serveStatic("app.js"))
+	mux.HandleFunc("GET /style.css", serveStatic("style.css"))
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})

@@ -532,7 +532,7 @@ async function buildGrantsCard(projectID, account, tables) {
 
   card.appendChild(el('div', {
     class: 'section-desc',
-    text: '勾选即授权。筛选支持 * ? 通配符（逗号分隔多组）；列头「全/反/清」只作用于当前筛选出的行。「未来新表默认权限」对管理员之后新建的表自动生效。',
+    text: '勾选即授权。筛选：直接输入按包含匹配；或用通配符——user_* 前缀、*_log 后缀、*log* 包含、? 单字符，逗号分隔多组。列头「全/反/清」只作用于当前筛选出的行。「未来新表默认权限」对管理员之后新建的表自动生效。',
   }));
 
   // 行状态：tr 引用 + 四个复选框，筛选只控制显示，不影响已勾选状态
@@ -544,7 +544,7 @@ async function buildGrantsCard(projectID, account, tables) {
   }
 
   // 筛选条
-  const filterInput = textInput('', '筛选表名，如 user_* 或 *_log,*_tmp');
+  const filterInput = textInput('', '直接输入即包含匹配；user_* 前缀 / *_log 后缀');
   filterInput.style.width = '300px';
   const filterStat = el('span', { class: 'muted' });
   function visibleRows() {
