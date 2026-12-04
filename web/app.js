@@ -508,6 +508,21 @@ function pwViewer(password) {
   return el('div', { class: 'pw-cell' }, [span, eye, copy]);
 }
 
+// wildcardMatch 通配符匹配：`*` 任意序列、`?` 单字符；逗号/空格分隔多组；
+// 不含通配符时按子串匹配（隐含前后补 *）。大小写不敏感（仅作为筛选便利，非安全机制）。
+function wildcardMatch(patterns, text) {
+  const parts = String(patterns || '').split(/[,，\s]+/).filter(Boolean);
+  if (parts.length === 0) return true;
+  const lower = text.toLowerCase();
+  return parts.some(p => {
+    p = p.toLowerCase();
+    if (!p.includes('*') && !p.includes('?')) p = '*' + p + '*';
+    const re = new RegExp('^' +
+      p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    return re.test(lower);
+  });
+}
+
 async function buildGrantsCard(projectID, account, tables) {
   const card = el('div', { class: 'card' });
   card.appendChild(el('h3', { text: `表权限矩阵：${account.username}` }));
@@ -517,33 +532,88 @@ async function buildGrantsCard(projectID, account, tables) {
 
   card.appendChild(el('div', {
     class: 'section-desc',
-    text: '勾选即授权。「未来新表默认权限」对管理员之后新建的表自动生效；已有表改动保存后立即生效。',
+    text: '勾选即授权。筛选支持 * ? 通配符（逗号分隔多组）；列头「全/反/清」只作用于当前筛选出的行。「未来新表默认权限」对管理员之后新建的表自动生效。',
   }));
 
-  const table = el('table', { class: 'matrix' });
-  table.appendChild(el('thead', {}, [el('tr', {},
-    ['表名', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'].map(t => el('th', { text: t })))]));
-  const tbody = el('tbody');
-
+  // 行状态：tr 引用 + 四个复选框，筛选只控制显示，不影响已勾选状态
+  const rows = [];
   function cb(checked) {
     const c = el('input', { type: 'checkbox' });
     c.checked = !!checked;
     return c;
   }
-  const rows = [];
+
+  // 筛选条
+  const filterInput = textInput('', '筛选表名，如 user_* 或 *_log,*_tmp');
+  filterInput.style.width = '300px';
+  const filterStat = el('span', { class: 'muted' });
+  function visibleRows() {
+    return rows.filter(r => r.tr.style.display !== 'none');
+  }
+  function applyFilter() {
+    const q = filterInput.value.trim();
+    let shown = 0;
+    for (const r of rows) {
+      const hit = wildcardMatch(q, r.name);
+      r.tr.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    }
+    filterStat.textContent = `显示 ${shown}/${rows.length} 张表`;
+  }
+  filterInput.addEventListener('input', applyFilter);
+  card.appendChild(el('div', { class: 'toolbar' }, [
+    el('span', { text: '筛选', class: 'muted' }), filterInput, filterStat,
+  ]));
+
+  const table = el('table', { class: 'matrix' });
+  const tbody = el('tbody');
+
+  // 列级批量操作：仅作用于当前可见（筛选命中）行
+  function bulkApply(colKey, op) {
+    for (const r of visibleRows()) {
+      const box = r[colKey];
+      if (op === 'all') box.checked = true;
+      else if (op === 'none') box.checked = false;
+      else if (op === 'invert') box.checked = !box.checked;
+    }
+  }
+  function bulkHeader(label, colKey) {
+    const mkBtn = (text, op, title) => el('button', {
+      class: 'bulk-btn', text, type: 'button', title,
+      onclick: () => bulkApply(colKey, op),
+    });
+    return el('th', {}, [
+      el('div', { text: label, style: 'margin-bottom:2px' }),
+      el('div', { class: 'bulk-group' }, [
+        mkBtn('全', 'all', `筛选出的行全部授予 ${label}`),
+        mkBtn('反', 'invert', `筛选出的行反转 ${label} 勾选`),
+        mkBtn('清', 'none', `筛选出的行全部取消 ${label}`),
+      ]),
+    ]);
+  }
+
+  table.appendChild(el('thead', {}, [el('tr', {}, [
+    el('th', { text: '表名' }),
+    bulkHeader('SELECT', 'cs'),
+    bulkHeader('INSERT', 'ci'),
+    bulkHeader('UPDATE', 'cu'),
+    bulkHeader('DELETE', 'cd'),
+  ])]));
+
   if (!tables || tables.length === 0) {
     tbody.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'empty-tip', text: '库中还没有表。用管理员账号建表后刷新本页。' })]));
   }
   for (const t of tables || []) {
     const g = grantMap[t.name] || {};
     const cs = cb(g.can_select), ci = cb(g.can_insert), cu = cb(g.can_update), cd = cb(g.can_delete);
-    rows.push({ name: t.name, cs, ci, cu, cd });
-    tbody.appendChild(el('tr', {}, [
+    const tr = el('tr', {}, [
       el('td', { class: 'mono', text: t.name }),
       el('td', {}, [cs]), el('td', {}, [ci]), el('td', {}, [cu]), el('td', {}, [cd]),
-    ]));
+    ]);
+    rows.push({ name: t.name, cs, ci, cu, cd, tr });
+    tbody.appendChild(tr);
   }
-  // 默认权限行
+  // 默认权限行（不属于表行，不参与筛选与批量操作）
   const d = grants.defaults || {};
   const ds = cb(d.can_select), di = cb(d.can_insert), du = cb(d.can_update), dd = cb(d.can_delete);
   tbody.appendChild(el('tr', { class: 'defaults-row' }, [
@@ -552,6 +622,7 @@ async function buildGrantsCard(projectID, account, tables) {
   ]));
   table.appendChild(tbody);
   card.appendChild(table);
+  applyFilter();
 
   const saveBtn = el('button', {
     class: 'primary', text: '保存授权',
@@ -591,11 +662,11 @@ async function boot() {
     const me = await api('GET', '/api/me');
     $('#whoami').textContent = me.username;
     if (!location.hash || location.hash === '#/login') location.hash = '#/presets';
-    else route();
   } catch {
-    location.hash = '#/login';
+    if (location.hash !== '#/login') location.hash = '#/login';
   }
-  if (!location.hash) location.hash = '#/login';
+  // 无论 hash 是否变化（相同 hash 不触发 hashchange）都直接渲染一次
+  route();
 }
 
 function openChangePassword() {
