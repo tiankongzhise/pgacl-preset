@@ -273,6 +273,8 @@ async function renderPresetDetail(id) {
   const infoCard = el('div', { class: 'card' });
   infoCard.appendChild(el('h2', { text: '预设：' + preset.name }));
   const dl = el('dl', { class: 'conninfo' }, [
+    el('dt', { text: '数据库地址' }), el('dd', { text: preset.host }),
+    el('dt', { text: '端口' }), el('dd', { text: String(preset.port) }),
     el('dt', { text: '主机' }), el('dd', { text: preset.host + ':' + preset.port }),
     el('dt', { text: '超管用户' }), el('dd', { text: preset.superuser }),
     el('dt', { text: '维护库' }), el('dd', { text: preset.maintenance_db }),
@@ -388,6 +390,8 @@ async function renderProject(id) {
   ]));
   infoCard.appendChild(el('dl', { class: 'conninfo' }, [
     el('dt', { text: '数据库' }), el('dd', { text: project.db_name }),
+    el('dt', { text: '数据库地址' }), el('dd', { text: preset.host }),
+    el('dt', { text: '端口' }), el('dd', { text: String(preset.port) }),
     el('dt', { text: '主机' }), el('dd', { text: preset.host + ':' + preset.port }),
     el('dt', { text: '连接串模板' }),
     el('dd', { text: `postgresql://<账号>:<密码>@${preset.host}:${preset.port}/${project.db_name}` }),
@@ -494,7 +498,7 @@ async function renderProject(id) {
       pane.textContent = '';
       if (!built[a.id]) {
         pane.appendChild(el('div', { class: 'card', text: '加载授权矩阵…' }));
-        built[a.id] = await buildGrantsCard(id, a, tables);
+        built[a.id] = await buildGrantsCard(id, a, tables, project.db_name);
       }
       pane.textContent = '';
       pane.appendChild(built[a.id]);
@@ -649,16 +653,17 @@ function grantSummary(tables, defaults) {
   return text;
 }
 
-async function buildGrantsCard(projectID, account, tables) {
+async function buildGrantsCard(projectID, account, tables, dbName) {
   const card = el('div', { class: 'card' });
   card.appendChild(el('h3', { text: `表权限矩阵：${account.username}` }));
   const grants = await api('GET', `/api/accounts/${account.id}/grants`);
   const grantMap = {};
   for (const g of grants.tables || []) grantMap[g.table_name] = g;
+  const adminRole = dbName + '_admin';
 
   card.appendChild(el('div', {
     class: 'section-desc',
-    text: '勾选即授权。筛选：直接输入按包含匹配；或用通配符——user_* 前缀、*_log 后缀、*log* 包含、? 单字符，逗号分隔多组。列头「全/反/清」只作用于当前筛选出的行。「未来新表默认权限」对管理员之后新建的表自动生效。',
+    text: `勾选即授权。筛选：直接输入按包含匹配；或用通配符——user_* 前缀、*_log 后缀、*log* 包含、? 单字符，逗号分隔多组。列头「全/反/清」只作用于当前筛选出的行。「未来新表默认权限」只对项目管理员账号 ${adminRole} 之后创建的表自动生效；postgres 或其他角色创建的表不会自动授权。`,
   }));
 
   // 行状态：tr 引用 + 四个复选框，筛选只控制显示，不影响已勾选状态
@@ -743,7 +748,10 @@ async function buildGrantsCard(projectID, account, tables) {
   const d = grants.defaults || {};
   const ds = cb(d.can_select), di = cb(d.can_insert), du = cb(d.can_update), dd = cb(d.can_delete);
   tbody.appendChild(el('tr', { class: 'defaults-row' }, [
-    el('td', { text: '未来新表默认权限' }),
+    el('td', {}, [
+      el('div', { text: '未来新表默认权限' }),
+      el('div', { class: 'defaults-hint', text: `仅 ${adminRole} 创建的表生效；postgres/其他角色不生效` }),
+    ]),
     el('td', {}, [ds]), el('td', {}, [di]), el('td', {}, [du]), el('td', {}, [dd]),
   ]));
   table.appendChild(tbody);

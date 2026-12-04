@@ -33,6 +33,9 @@
 | 2026-12-04 | release workflow + Release v0.1.0 | 成功：linux tar.gz 5084KB / windows zip 5129KB 附件在库（API 实证） |
 | 2026-12-04 | 日志/审计设施端到端实测 | `pgacl.log` 双写生效；请求日志含 status/ms/ip；`login_failed` 带 IP 落审计；模拟降级文件 2 条→UI 计数→一键导回→文件消失→条目正确落位→导入动作自身被审计；审计页 44 行渲染/筛选正常 |
 | 2026-12-04 | `git push -u origin main` | 成功（SSH 别名 github-tk） |
+| 2026-12-04 | 默认权限提示文案变更后：`node --check web/app.js` / `bash scripts/check_docs.sh` | 通过；UI 明确仅项目管理员 `<db>_admin` 建表触发默认权限 |
+| 2026-12-04 | 连接信息展示变更后：`node --check web/app.js` | 通过；预设/项目详情新增「数据库地址」「端口」独立行并保留原「主机 host:port」行 |
+| 2026-12-04 | 本轮 UI 修正提交前：`go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；dist/ 双平台产物重建成功 |
 
 （后续实测结果追加于此）
 
