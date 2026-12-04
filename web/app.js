@@ -408,7 +408,7 @@ async function renderProject(id) {
   const accCard = el('div', { class: 'card' });
   accCard.appendChild(el('h3', { text: '数据库账号' }));
   const accTable = el('table', {}, [
-    el('thead', {}, [el('tr', {}, ['账号', '类型', '密码', '操作'].map(t => el('th', { text: t })))]),
+    el('thead', {}, [el('tr', {}, ['账号', '类型', '密码', '权限概览', '操作'].map(t => el('th', { text: t })))]),
   ]);
   const accBody = el('tbody');
   for (const a of accounts) {
@@ -439,10 +439,20 @@ async function renderProject(id) {
         },
       }));
     }
+    const grantCell = el('td', { class: 'muted' });
+    if (a.kind === 'custom') {
+      grantCell.textContent = '加载中…';
+      api('GET', `/api/accounts/${a.id}/grants`).then(g => {
+        grantCell.textContent = grantSummary(g.tables || [], g.defaults);
+        grantCell.classList.remove('muted');
+      }).catch(() => { grantCell.textContent = '加载失败'; });
+    } else {
+      grantCell.textContent = a.kind === 'admin' ? '全部表全部权限' : '全部表只读';
+    }
     accBody.appendChild(el('tr', {}, [
       el('td', { class: 'mono', text: a.username }),
       el('td', {}, [el('span', { class: 'badge ' + a.kind, text: { admin: '管理员', readonly: '只读', custom: '自定义' }[a.kind] })]),
-      pwCell, ops,
+      pwCell, grantCell, ops,
     ]));
   }
   accTable.appendChild(accBody);
@@ -470,13 +480,34 @@ async function renderProject(id) {
   ]));
   app.appendChild(accCard);
 
-  // 授权矩阵（仅自定义账号）
+  // 授权矩阵（仅自定义账号）：标签页切换，一次只显示一个账号，互不混淆
   const customs = accounts.filter(a => a.kind === 'custom');
   if (customs.length > 0) {
     const tables = await api('GET', `/api/projects/${id}/tables`);
-    for (const a of customs) {
-      app.appendChild(await buildGrantsCard(id, a, tables));
+    const tabbar = el('div', { class: 'tabbar' });
+    const pane = el('div');
+    const built = {};
+    async function select(a, btn) {
+      tabbar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      pane.textContent = '';
+      if (!built[a.id]) {
+        pane.appendChild(el('div', { class: 'card', text: '加载授权矩阵…' }));
+        built[a.id] = await buildGrantsCard(id, a, tables);
+      }
+      pane.textContent = '';
+      pane.appendChild(built[a.id]);
     }
+    customs.forEach((a, i) => {
+      const btn = el('button', {
+        class: 'tab', type: 'button', text: a.username.replace(project.db_name, '…'),
+        onclick: () => select(a, btn),
+      });
+      tabbar.appendChild(btn);
+      if (i === 0) select(a, btn);
+    });
+    app.appendChild(tabbar);
+    app.appendChild(pane);
   } else {
     const tip = el('div', { class: 'card' }, [
       el('h3', { text: '表权限' }),
@@ -521,6 +552,26 @@ function wildcardMatch(patterns, text) {
       p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
     return re.test(lower);
   });
+}
+
+// grantSummary 生成权限概览一行文，如「10 表：读10 增10；新表默认:读」
+function grantSummary(tables, defaults) {
+  const names = { can_select: '读', can_insert: '增', can_update: '改', can_delete: '删' };
+  const keys = Object.keys(names);
+  let any = 0;
+  const counts = { can_select: 0, can_insert: 0, can_update: 0, can_delete: 0 };
+  for (const t of tables) {
+    let has = false;
+    for (const k of keys) if (t[k]) { counts[k]++; has = true; }
+    if (has) any++;
+  }
+  let text = any === 0 ? '未授权任何表'
+    : `${any} 表：` + keys.filter(k => counts[k] > 0).map(k => names[k] + counts[k]).join(' ');
+  if (defaults) {
+    const dp = keys.filter(k => defaults[k]).map(k => names[k]).join('');
+    if (dp) text += `；新表默认:${dp}`;
+  }
+  return text;
 }
 
 async function buildGrantsCard(projectID, account, tables) {

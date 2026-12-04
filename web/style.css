@@ -117,3 +117,13 @@ label.field span { display: block; margin-bottom: 4px; color: #555; font-size: 1
   border-radius: 3px; background: #f4f6fa; color: #555; cursor: pointer;
 }
 .bulk-btn:hover { background: #e3ecff; color: #2f6fed; border-color: #2f6fed; }
+
+/* 授权矩阵账号标签页 */
+.tabbar { display: flex; gap: 4px; margin: 16px 0 0; padding: 0 4px; }
+.tabbar .tab {
+  border: 1px solid #d7dde8; border-bottom: none; background: #eef1f6; color: #445;
+  padding: 7px 16px; border-radius: 8px 8px 0 0; cursor: pointer; font-size: 13px; font-family: ui-monospace, monospace;
+}
+.tabbar .tab:hover { background: #e2e8f2; }
+.tabbar .tab.active { background: #fff; color: #1a1f2e; font-weight: 600; position: relative; top: 1px; }
+.tabbar + div .card:first-child { border-top-left-radius: 0; }
