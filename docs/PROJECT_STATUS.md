@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 阶段 | 实现/联调（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | 进行中 |
+| 状态 | **v0.1.0 已发版**，待成品验收 |
 | 下一门 | 成品验收（用户验收 PRD §6 验收标准） |
 
 ## 验证快照（仅记本地实测，标注日期；CI/远端状态不写入此表）
@@ -29,6 +29,8 @@
 | 2026-12-04 | 静态资产 `Cache-Control: no-cache`（curl 实测） | `/` 与 `/app.js` 均带 header；`If-Modified-Since` 重验证正确返回 304 |
 | 2026-12-04 | 多自定义账号授权独立性（API 实证） | u1=10表SI / u2=1表S 互不影响；后端本就按账号独立，问题仅在 UI 呈现 |
 | 2026-12-04 | 矩阵标签页+权限概览浏览器实测 | 标签切换 matrix 正确易主；概览列显示「10 表：读10 增10」「1 表：读1」与实际授权一致 |
+| 2026-12-04 | GitHub Actions CI（commit 3f94975） | **首次即绿**：check_docs/go test/Linux 原生冒烟（首页/no-cache/pem 0600/初始密码流/登录 401+200）/Windows 交叉编译 |
+| 2026-12-04 | release workflow + Release v0.1.0 | 成功：linux tar.gz 5084KB / windows zip 5129KB 附件在库（API 实证） |
 | 2026-12-04 | `git push -u origin main` | 成功（SSH 别名 github-tk） |
 
 （后续实测结果追加于此）
