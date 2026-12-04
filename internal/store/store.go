@@ -3,8 +3,13 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -13,7 +18,9 @@ import (
 var ErrNotFound = errors.New("记录不存在")
 
 type Store struct {
-	db *sql.DB
+	db                *sql.DB
+	auditFallbackPath string
+	auditMu           sync.Mutex // 串行化降级文件与导入操作
 }
 
 type User struct {
@@ -145,7 +152,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, auditFallbackPath: strings.TrimSuffix(path, ".db") + "-audit-fallback.jsonl"}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -474,11 +481,142 @@ func (s *Store) GetGrants(accountID int64) ([]TableGrant, DefaultGrants, error) 
 
 // ---- audit ----
 
+// Audit 写审计；失败不阻断业务，降级追加到本地 jsonl 文件（可在 UI 一键导回）。
 func (s *Store) Audit(actor, action, detail string) {
-	// 审计失败不阻断业务，但打印到标准错误由日志层感知
 	if _, err := s.db.Exec(`INSERT INTO audit_log(actor,action,detail) VALUES(?,?,?)`, actor, action, detail); err != nil {
-		fmt.Printf("audit_log 写入失败: %v\n", err)
+		slog.Error("audit_log 写入失败，降级到本地文件", "error", err, "fallback", s.auditFallbackPath)
+		s.writeAuditFallback(time.Now().UTC().Format("2006-01-02 15:04:05"), actor, action, detail)
 	}
+}
+
+func (s *Store) writeAuditFallback(at, actor, action, detail string) {
+	s.auditMu.Lock()
+	defer s.auditMu.Unlock()
+	line, _ := json.Marshal(map[string]string{"at": at, "actor": actor, "action": action, "detail": detail})
+	f, err := os.OpenFile(s.auditFallbackPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		slog.Error("降级审计文件也无法写入，该条审计丢失", "error", err, "action", action)
+		return
+	}
+	defer f.Close()
+	if _, err := f.Write(append(line, '\n')); err != nil {
+		slog.Error("降级审计文件写入失败", "error", err)
+	}
+}
+
+// AuditRow 审计日志行。
+type AuditRow struct {
+	ID     int64  `json:"id"`
+	At     string `json:"at"`
+	Actor  string `json:"actor"`
+	Action string `json:"action"`
+	Detail string `json:"detail"`
+}
+
+// ListAudit 按时间倒序查询，action/actor 非空时做包含过滤。
+func (s *Store) ListAudit(limit int, action, actor string) ([]AuditRow, error) {
+	q := `SELECT id, at, actor, action, detail FROM audit_log`
+	var conds []string
+	var args []any
+	if action != "" {
+		conds = append(conds, `action LIKE ?`)
+		args = append(args, "%"+action+"%")
+	}
+	if actor != "" {
+		conds = append(conds, `actor LIKE ?`)
+		args = append(args, "%"+actor+"%")
+	}
+	if len(conds) > 0 {
+		q += " WHERE " + strings.Join(conds, " AND ")
+	}
+	q += " ORDER BY id DESC LIMIT ?"
+	args = append(args, limit)
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AuditRow{}
+	for rows.Next() {
+		var r AuditRow
+		if err := rows.Scan(&r.ID, &r.At, &r.Actor, &r.Action, &r.Detail); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// AuditFallbackCount 返回降级文件中待导回的条数。
+func (s *Store) AuditFallbackCount() (int, error) {
+	s.auditMu.Lock()
+	defer s.auditMu.Unlock()
+	data, err := os.ReadFile(s.auditFallbackPath)
+	if os.IsNotExist(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) != "" {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// ImportAuditFallback 把降级文件条目事务性导回 audit_log，成功后删除文件。
+func (s *Store) ImportAuditFallback() (int, error) {
+	s.auditMu.Lock()
+	data, err := os.ReadFile(s.auditFallbackPath)
+	if os.IsNotExist(err) {
+		s.auditMu.Unlock()
+		return 0, nil
+	}
+	if err != nil {
+		s.auditMu.Unlock()
+		return 0, err
+	}
+	// 持锁期间完成导入与删除，防止导入期间新降级写入被误删
+	defer s.auditMu.Unlock()
+	type entry struct {
+		At, Actor, Action, Detail string
+	}
+	var entries []entry
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var e entry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			return 0, fmt.Errorf("降级文件存在损坏行，未导入任何条目（请人工检查 %s）: %w", s.auditFallbackPath, err)
+		}
+		entries = append(entries, e)
+	}
+	if len(entries) == 0 {
+		os.Remove(s.auditFallbackPath)
+		return 0, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range entries {
+		if _, err := tx.Exec(`INSERT INTO audit_log(at,actor,action,detail) VALUES(?,?,?,?)`, e.At, e.Actor, e.Action, e.Detail); err != nil {
+			tx.Rollback()
+			return 0, fmt.Errorf("导回失败（文件保留，可重试）: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	if err := os.Remove(s.auditFallbackPath); err != nil {
+		return len(entries), fmt.Errorf("已导回 %d 条但删除降级文件失败（可能重复导入，请人工删除）: %w", len(entries), err)
+	}
+	return len(entries), nil
 }
 
 func b2i(b bool) int {

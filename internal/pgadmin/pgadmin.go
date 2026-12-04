@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -18,6 +19,12 @@ import (
 )
 
 var ErrBoundary = errors.New("边界违例：目标对象不在本工具管理范围内（无前缀）")
+
+// logOp 记录一次云端 PG 操作耗时——区分本地慢与云端慢的直接证据。
+func logOp(start time.Time, op string, kv ...any) {
+	args := append([]any{"op", op, "ms", time.Since(start).Milliseconds()}, kv...)
+	slog.Info("pg 操作", args...)
+}
 
 var (
 	nameRe   = regexp.MustCompile(`^[a-z][a-z0-9_]{1,40}$`)
@@ -135,6 +142,7 @@ func GenPassword() (string, error) {
 // CreateProject 建角色+库+收口授权。失败时尽力逆序回滚。
 // superuser 参数用于把 admin 角色成员资格授回超管，使 ALTER DEFAULT PRIVILEGES FOR ROLE 可用。
 func CreateProject(ctx context.Context, c ConnInfo, prefix, dbName, adminPass, roPass string) error {
+	defer func(t time.Time) { logOp(t, "create_project", "db", dbName) }(time.Now())
 	if err := requirePrefix(prefix, dbName); err != nil {
 		return err
 	}
@@ -241,6 +249,7 @@ func terminateBackends(ctx context.Context, db *sql.DB, dbName string) {
 
 // DropProject 删库+删全部指定角色。幂等，IF EXISTS。roles 必须全部带前缀。
 func DropProject(ctx context.Context, c ConnInfo, prefix, dbName string, roles []string) error {
+	defer func(t time.Time) { logOp(t, "drop_project", "db", dbName) }(time.Now())
 	if err := requirePrefix(prefix, dbName); err != nil {
 		return err
 	}
@@ -275,6 +284,7 @@ func DropProject(ctx context.Context, c ConnInfo, prefix, dbName string, roles [
 
 // CreateCustomRole 建自定义角色并授予最低限度连接/模式权限。
 func CreateCustomRole(ctx context.Context, c ConnInfo, prefix, dbName, role, password string) error {
+	defer func(t time.Time) { logOp(t, "create_custom_role", "db", dbName) }(time.Now())
 	if err := requirePrefix(prefix, dbName, role); err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ package main
 import (
 	"crypto/rand"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -18,7 +19,22 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	// 运行日志双写 stderr + 本地文件：systemd 下 stderr 进 journal，文件始终兜底；
+	// 裸跑/双击无控制台时文件是唯一留存。PGACL_LOG_PATH 可覆盖位置。
+	logPath := os.Getenv("PGACL_LOG_PATH")
+	if logPath == "" {
+		logPath = filepath.Join(config.ExeDir(), "pgacl.log")
+	}
+	var lw io.Writer = os.Stderr
+	if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); err == nil {
+		defer f.Close()
+		lw = io.MultiWriter(os.Stderr, f)
+		slog.SetDefault(slog.New(slog.NewTextHandler(lw, &slog.HandlerOptions{Level: slog.LevelInfo})))
+		slog.Info("运行日志文件已开启", "path", logPath)
+	} else {
+		slog.SetDefault(slog.New(slog.NewTextHandler(lw, &slog.HandlerOptions{Level: slog.LevelInfo})))
+		slog.Error("日志文件打开失败，仅输出到控制台", "path", logPath, "error", err)
+	}
 	if err := run(); err != nil {
 		slog.Error("启动失败", "error", err)
 		os.Exit(1)

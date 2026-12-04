@@ -127,3 +127,8 @@ label.field span { display: block; margin-bottom: 4px; color: #555; font-size: 1
 .tabbar .tab:hover { background: #e2e8f2; }
 .tabbar .tab.active { background: #fff; color: #1a1f2e; font-weight: 600; position: relative; top: 1px; }
 .tabbar + div .card:first-child { border-top-left-radius: 0; }
+
+/* 审计降级警告卡 */
+.warn-card { border-left: 4px solid #e6a23c; background: #fdf6ec; }
+#topbar a.link { color: #2f6fed; text-decoration: none; font-size: 13px; cursor: pointer; }
+#topbar a.link:hover { text-decoration: underline; }

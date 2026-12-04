@@ -31,6 +31,7 @@
 | 2026-12-04 | 矩阵标签页+权限概览浏览器实测 | 标签切换 matrix 正确易主；概览列显示「10 表：读10 增10」「1 表：读1」与实际授权一致 |
 | 2026-12-04 | GitHub Actions CI（commit 3f94975） | **首次即绿**：check_docs/go test/Linux 原生冒烟（首页/no-cache/pem 0600/初始密码流/登录 401+200）/Windows 交叉编译 |
 | 2026-12-04 | release workflow + Release v0.1.0 | 成功：linux tar.gz 5084KB / windows zip 5129KB 附件在库（API 实证） |
+| 2026-12-04 | 日志/审计设施端到端实测 | `pgacl.log` 双写生效；请求日志含 status/ms/ip；`login_failed` 带 IP 落审计；模拟降级文件 2 条→UI 计数→一键导回→文件消失→条目正确落位→导入动作自身被审计；审计页 44 行渲染/筛选正常 |
 | 2026-12-04 | `git push -u origin main` | 成功（SSH 别名 github-tk） |
 
 （后续实测结果追加于此）

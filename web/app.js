@@ -105,6 +105,7 @@ const routes = [
   { pattern: /^#\/presets$/, render: renderPresets },
   { pattern: /^#\/presets\/(\d+)$/, render: (m) => renderPresetDetail(+m[1]) },
   { pattern: /^#\/projects\/(\d+)$/, render: (m) => renderProject(+m[1]) },
+  { pattern: /^#\/audit$/, render: renderAudit },
 ];
 
 async function route() {
@@ -515,6 +516,80 @@ async function renderProject(id) {
     ]);
     app.appendChild(tip);
   }
+}
+
+// ---------- 审计日志 ----------
+async function renderAudit() {
+  showChrome(true);
+  setBreadcrumb([{ href: '#/presets', text: '预设' }, { text: '审计日志' }]);
+  const app = $('#app');
+
+  const actorInput = textInput('', '按操作者过滤');
+  const actionInput = textInput('', '按动作过滤，如 login');
+  actorInput.style.width = actionInput.style.width = '160px';
+  const refreshBtn = el('button', { class: 'primary', text: '查询' });
+  const card = el('div', { class: 'card' });
+  const fbCard = el('div');
+  const tableBox = el('div');
+
+  function renderFallback(data) {
+    fbCard.textContent = '';
+    if (data.fallback_pending > 0) {
+      const box = el('div', { class: 'card warn-card' }, [
+        el('div', { html: `<b>检测到 ${data.fallback_pending} 条降级审计日志</b>——审计写库失败期间的事件被暂存到服务器本地文件。` }),
+      ]);
+      const importBtn = el('button', {
+        class: 'primary small', text: '导回审计库',
+        onclick: async () => {
+          importBtn.disabled = true;
+          try {
+            const r = await api('POST', '/api/audit-fallback/import');
+            toast(`已导回 ${r.imported} 条审计`);
+            load();
+          } catch (e) { toast(e.message, true); importBtn.disabled = false; }
+        },
+      });
+      box.appendChild(el('div', { class: 'toolbar' }, [importBtn,
+        el('span', { class: 'muted', text: '导回后自动清空降级文件' })]));
+      fbCard.appendChild(box);
+    }
+  }
+
+  async function load() {
+    const q = new URLSearchParams();
+    if (actorInput.value.trim()) q.set('actor', actorInput.value.trim());
+    if (actionInput.value.trim()) q.set('action', actionInput.value.trim());
+    tableBox.textContent = '加载中…';
+    const data = await api('GET', '/api/audit-log?' + q.toString());
+    const rows = data.rows || [];
+    const tbl = el('table', {}, [el('thead', {}, [el('tr', {},
+      ['时间 (UTC)', '操作者', '动作', '对象'].map(t => el('th', { text: t })))])]);
+    const tb = el('tbody');
+    for (const r of rows) {
+      tb.appendChild(el('tr', {}, [
+        el('td', { class: 'mono', text: r.at }),
+        el('td', { text: r.actor }),
+        el('td', {}, [el('span', { class: 'badge ' + (r.action.includes('failed') || r.action.includes('delete') ? 'custom' : 'readonly'), text: r.action })]),
+        el('td', { class: 'mono', text: r.detail }),
+      ]));
+    }
+    tbl.appendChild(tb);
+    tableBox.textContent = '';
+    tableBox.appendChild(tbl);
+    if (rows.length === 0) tableBox.appendChild(el('div', { class: 'empty-tip', text: '无匹配记录' }));
+    renderFallback(data);
+  }
+
+  refreshBtn.onclick = load;
+  actionInput.addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+  actorInput.addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+  card.appendChild(el('h3', { text: '审计日志' }));
+  card.appendChild(el('div', { class: 'section-desc', text: '全部敏感操作（登录成功/失败、预设与项目增删、授权变更、密码重置）的不可抵赖记录，最新在前。运行日志在服务器 pgacl.log 文件。' }));
+  card.appendChild(el('div', { class: 'toolbar' }, [actorInput, actionInput, refreshBtn]));
+  card.appendChild(tableBox);
+  app.appendChild(fbCard);
+  app.appendChild(card);
+  await load();
 }
 
 const PW_MASK = '••••••••••••';

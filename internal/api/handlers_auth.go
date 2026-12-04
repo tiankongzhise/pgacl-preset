@@ -17,6 +17,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.st.GetUser(req.Username)
 	if err != nil || !auth.CheckPassword(u.PasswordHash, req.Password) {
+		// 失败审计是安全审计的核心证据：谁（声称的用户名）从哪里来
+		s.st.Audit(req.Username, "login_failed", "ip="+clientIP(r))
 		writeErr(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}

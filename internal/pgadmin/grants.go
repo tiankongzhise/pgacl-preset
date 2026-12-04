@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/lib/pq"
 )
@@ -50,6 +51,7 @@ func privsOf(selectP, insert, update, deleteP bool) []string {
 // 序列连带：含写权限（INSERT/UPDATE/DELETE 任一）的表，其属列序列授予 USAGE, SELECT。
 func ApplyGrants(ctx context.Context, c ConnInfo, prefix, dbName, adminRole, role string,
 	grants []TableGrant, def DefaultGrants) error {
+	defer func(t time.Time) { logOp(t, "apply_grants", "db", dbName, "role", role, "tables", len(grants)) }(time.Now())
 	if err := requirePrefix(prefix, dbName, adminRole, role); err != nil {
 		return err
 	}
@@ -193,6 +195,7 @@ type TableInfo struct {
 
 // ListTables 实时列出项目库 public schema 的表与列。
 func ListTables(ctx context.Context, c ConnInfo, prefix, dbName string) ([]TableInfo, error) {
+	defer func(t time.Time) { logOp(t, "list_tables", "db", dbName) }(time.Now())
 	if err := requirePrefix(prefix, dbName); err != nil {
 		return nil, err
 	}
@@ -237,6 +240,7 @@ func ListTables(ctx context.Context, c ConnInfo, prefix, dbName string) ([]Table
 
 // DatabaseExists 只读核查库是否存在（用于状态标注，非变更）。
 func DatabaseExists(ctx context.Context, c ConnInfo, prefix, dbName string) (bool, error) {
+	defer func(t time.Time) { logOp(t, "database_exists", "db", dbName) }(time.Now())
 	if err := requirePrefix(prefix, dbName); err != nil {
 		return false, err
 	}

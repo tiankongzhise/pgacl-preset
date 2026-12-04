@@ -107,6 +107,17 @@ db/pem 不受影响；schema 自动迁移（`store` 启动时执行幂等 DDL）
 | `PGACL_WEB_DIR` | `<exe目录>/web` | 前端目录 |
 | `PGACL_ADMIN_USER` | `admin` | 管理员用户名 |
 | `PGACL_ADMIN_PASSWORD` | — | 设置则**每次启动重置**管理员密码（排障用，平时勿设） |
+| `PGACL_LOG_PATH` | `<exe目录>/pgacl.log` | 运行日志文件路径 |
+
+## 5.5 日志与审计
+
+- **运行日志**：双写 stderr 与 `pgacl.log`（0600 追加）。含每个 API 请求的方法/路径/状态/耗时/IP，
+  以及每次云端 PG 操作（建库/授权/核查等）的耗时——「本地慢还是云端慢」看这两类行即可定位。
+  文件无内置轮转，长期运行建议 logrotate 或定期归档。
+- **行为审计**：sqlite `audit_log` 表，UI「审计日志」页可查询筛选。
+  审计写库失败时自动降级追加到 `pgacl-audit-fallback.jsonl`（与 db 同目录），
+  UI 审计页出现黄色警告卡，点「导回审计库」事务性导回并清空文件。
+  备份建议把 `pgacl.log` 一并纳入（非必需，但安全审计需要）。
 
 ## 8. 排障速查
 

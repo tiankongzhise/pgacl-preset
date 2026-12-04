@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/tiankongzhise/pgacl-preset/internal/auth"
 	"github.com/tiankongzhise/pgacl-preset/internal/pgadmin"
@@ -69,10 +71,46 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", serveStatic("index.html"))
 	mux.HandleFunc("GET /app.js", serveStatic("app.js"))
 	mux.HandleFunc("GET /style.css", serveStatic("style.css"))
+	mux.HandleFunc("GET /api/audit-log", s.withAuth(s.listAudit))
+	mux.HandleFunc("POST /api/audit-fallback/import", s.withAuth(s.importAuditFallback))
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	return mux
+	// 请求日志中间件：只记 /api/，一行含方法/路径/状态/耗时——性能定位的第一手证据
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		sw := &statusWriter{ResponseWriter: w, status: 200}
+		mux.ServeHTTP(sw, r)
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			slog.Info("api 请求", "method", r.Method, "path", r.URL.Path,
+				"status", sw.status, "ms", time.Since(start).Milliseconds(), "ip", clientIP(r))
+		}
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.status = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// clientIP 取客户端 IP：反代场景优先 X-Real-IP / X-Forwarded-For 首个。
+func clientIP(r *http.Request) string {
+	if xri := r.Header.Get("X-Real-IP"); xri != "" {
+		return strings.TrimSpace(xri)
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		return strings.TrimSpace(strings.Split(xff, ",")[0])
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // ---- 基础工具 ----
