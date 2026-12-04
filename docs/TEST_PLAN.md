@@ -1,0 +1,45 @@
+# TEST_PLAN — pgacl-preset
+
+## 1. 单元测试（`go test ./...`）
+
+| 包 | 用例 |
+|---|---|
+| secrets | 加解密 roundtrip；错误密钥解密失败；篡改密文解密失败（GCM） |
+| keymgr | 生成 PEM 可重载、权限位、内容 32 字节；已存在时不覆盖 |
+| store | migration 幂等（连跑两次）；preset/project/account/grant CRUD；唯一约束 |
+| pgadmin | 项目名/前缀校验拒绝非法输入；边界校验拒绝无前缀对象；授权 SQL 生成（dry-run 字符串断言） |
+| api | 登录失败 401/成功 cookie；未鉴权 401；change-password 错误旧密码 400（httptest，pgadmin 用 fake） |
+
+## 2. 真实联调（手工脚本化，阿里云 RDS，全部经本工具 API）
+
+前置：创建预设（凭据取自 Windows 凭据管理器，不经对话明文）→ 测试连接成功。
+联调前后各快照一次 `SELECT datname FROM pg_database` 与 `SELECT rolname FROM pg_roles`，
+对比差异必须恰好等于本工具创建/删除的对象。
+
+| # | 用例 | 通过标准 |
+|---|---|---|
+| I1 | 启动初始化 | pem/db 生成；控制台打印初始密码；web 可打开登录页 |
+| I2 | 登录 | 错误密码 401；正确进入；logout 后 401 |
+| I3 | 建项目 demo1 | DB `pgacl_demo1` 存在；`pgacl_demo1_admin`/`_ro` 角色存在 |
+| I4 | admin 能力 | 用 admin 连上 CREATE TABLE t1 并插入行成功 |
+| I5 | readonly 能力 | ro 可读 t1；写 t1 报错；建表报错 |
+| I6 | 正向隔离 | ro/admin 连 postgres 库被拒（无 CONNECT）；`psql` 以 ro 连本库成功 |
+| I7 | public 收口 | 项目库内 `\dn+ public` 无 PUBLIC 授权；实例 postgres 库 public schema 授权联调前后不变 |
+| I8 | 未来表默认权限 | admin 新建 t2，ro 立即可读（无需任何手工授权） |
+| I9 | 自定义账号矩阵 | 建 custom 账号 u1：t1 授 SELECT+INSERT 不授 UPDATE/DELETE → 验证增读成功、改删失败；t2 不授权 → 不可见 |
+| I10 | 序列连带 | t1 有 serial 主键，u1 INSERT 不手工授权序列即成功 |
+| I11 | 默认权限行 | 给 u1 默认 SELECT → admin 新建 t3 → u1 立即可读 t3 |
+| I12 | 刷新授权 | 手工改矩阵后保存 + refresh，权限收敛与矩阵一致 |
+| I13 | 删项目 | 库与全部角色消失；快照对比无残留 |
+| I14 | 边界负例 | API 尝试操作非本工具对象（构造请求）→ 拒绝 |
+
+## 3. 构建验证
+
+- `dist/pgacl-preset.exe` 为 PE32+（Windows 运行冒烟）
+- `dist/pgacl-preset-linux-amd64` 为 ELF x86-64（`file` 或 `head -c 4` 魔数验证）
+
+## 4. 安全检查
+
+- `git grep` 秘密扫描：无密码/token/pem 内容入仓
+- cookie 带 HttpOnly；bcrypt 散列；密文不落明文；日志无密码
+- SQL 注入抽查：项目名/label 非法字符被拒

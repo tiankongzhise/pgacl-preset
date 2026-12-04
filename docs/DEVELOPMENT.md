@@ -1,0 +1,58 @@
+# DEVELOPMENT — pgacl-preset
+
+## 1. 环境
+
+- Go 1.27+（开发机实测 go1.27.1 windows/amd64）
+- 无 CGO 需求（modernc.org/sqlite 纯 Go）
+- 可选：能连 PostgreSQL 的网络（联调用）
+
+## 2. 命令（工作目录=仓库根）
+
+| 用途 | 命令 |
+|---|---|
+| 拉依赖 | `go mod tidy` |
+| 单元测试 | `go test ./...` |
+| 运行（开发） | `go run ./cmd/pgacl-preset` |
+| Windows 构建 | `go build -o dist/pgacl-preset.exe ./cmd/pgacl-preset` |
+| Linux 构建 | `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o dist/pgacl-preset-linux-amd64 ./cmd/pgacl-preset` |
+| 一键构建双平台 | `bash scripts/build.sh`（产物在 `dist/`，含拷贝好的 `web/`） |
+| 静态检查 | `go vet ./...` |
+| 文档链接/秘密扫描 | `bash scripts/check_docs.sh` |
+
+## 3. 运行布局
+
+```
+<部署目录>/
+  pgacl-preset(.exe)     二进制
+  web/                   前端（与二进制同目录，不嵌入）
+  pgacl.pem              首启自动生成（0600，勿入仓勿外泄）
+  pgacl.db               SQLite，首启自动建
+```
+
+首启控制台打印一次初始管理员密码；遗忘后用 `PGACL_ADMIN_PASSWORD` 环境变量重启即重置。
+
+## 4. 开发约定
+
+- Go：`gofmt` 标准格式；错误带上下文 wrap；不处理每个可预见的错误分支，错误边界在 api/main。
+- 注释仅写非显然原因；导出符号注释按 godoc 惯例简写。
+- 前端：无构建链，2 空格缩进，中文界面文案，fetch 封装在 `app.js` 顶部。
+- 任何 PG SQL 拼接：标识符 `pq.QuoteIdentifier`、字面值 `pq.QuoteLiteral`，禁止 fmt.Sprintf 直插。
+- 变更聚焦当前任务；不夹带无关重构。
+
+## 5. 联调约束（红线重述）
+
+真实 PG 联调只允许通过本工具的 API/二进制操作，且只触及其创建的带前缀对象。
+禁止用超管手工执行任何 DDL/DCL 修改实例上其他对象。验证「零影响」方法：
+联调前后各查一次 `pg_database`/`pg_roles` 清单对比，差异必须恰好等于本工具创建/删除的对象。
+
+## 6. 目录
+
+```
+cmd/pgacl-preset/   main
+internal/           config keymgr secrets store auth pgadmin api
+web/                前端三件
+scripts/            build.sh check_docs.sh
+tooling/wincredread 开发期凭据读取工具（windows only，不进产品路径）
+docs/               治理与文档
+dist/               构建产物（gitignore）
+```

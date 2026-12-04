@@ -1,0 +1,111 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: #f0f2f5;
+  color: #222;
+  font-size: 14px;
+}
+.hidden { display: none !important; }
+
+#topbar {
+  display: flex; align-items: center; gap: 12px;
+  background: #1f3251; color: #fff; padding: 10px 20px;
+}
+#topbar .brand { font-weight: 700; font-size: 16px; }
+#topbar .spacer { flex: 1; }
+#topbar nav a { color: #9fc1ff; text-decoration: none; margin-right: 6px; }
+#topbar nav a:hover { text-decoration: underline; }
+#topbar button.link {
+  background: none; border: none; color: #9fc1ff; cursor: pointer; font-size: 13px;
+}
+#topbar button.link:hover { text-decoration: underline; }
+
+main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+
+.card {
+  background: #fff; border-radius: 8px; padding: 20px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px;
+}
+.card h2 { font-size: 17px; margin-bottom: 14px; display:flex; align-items:center; gap:10px; }
+.card h3 { font-size: 15px; margin: 18px 0 10px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; }
+th { background: #fafbfc; font-weight: 600; color: #555; white-space: nowrap; }
+tr:hover td { background: #f8faff; }
+
+button {
+  padding: 6px 14px; border: 1px solid #ccd; border-radius: 5px;
+  background: #fff; cursor: pointer; font-size: 13px;
+}
+button:hover { background: #f0f4ff; }
+button.primary { background: #2f6fed; color: #fff; border-color: #2f6fed; }
+button.primary:hover { background: #255bcc; }
+button.danger { color: #c0392b; border-color: #e0b4ae; }
+button.danger:hover { background: #fdecea; }
+button.small { padding: 3px 9px; font-size: 12px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+input[type=text], input[type=password], input[type=number], select {
+  padding: 7px 10px; border: 1px solid #ccd; border-radius: 5px;
+  font-size: 13px; width: 100%;
+}
+label.field { display: block; margin-bottom: 12px; }
+label.field span { display: block; margin-bottom: 4px; color: #555; font-size: 13px; }
+
+.error { color: #c0392b; font-size: 13px; margin-top: 8px; }
+.ok { color: #1e8e4e; }
+.muted { color: #888; font-size: 12px; }
+.mono { font-family: Consolas, monospace; font-size: 12.5px; }
+
+/* 登录页 */
+#login-wrap { max-width: 360px; margin: 90px auto; }
+#login-wrap h1 { font-size: 20px; margin-bottom: 6px; }
+#login-wrap .sub { color: #777; margin-bottom: 20px; font-size: 13px; }
+
+/* 弹窗 */
+#modal-mask {
+  position: fixed; inset: 0; background: rgba(0,0,0,.4);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+#modal {
+  background: #fff; border-radius: 8px; padding: 22px;
+  width: 440px; max-width: 92vw; max-height: 86vh; overflow-y: auto;
+}
+#modal h3 { margin-bottom: 16px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* 提示 */
+#toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: #323232; color: #fff; padding: 10px 22px; border-radius: 6px;
+  z-index: 200; font-size: 13px;
+}
+#toast.err { background: #c0392b; }
+
+/* 徽标与标签 */
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-size: 11.5px; font-weight: 600;
+}
+.badge.admin { background: #e3ecff; color: #2f6fed; }
+.badge.readonly { background: #e6f7ee; color: #1e8e4e; }
+.badge.custom { background: #fff3e0; color: #d48806; }
+.badge.active { background: #e6f7ee; color: #1e8e4e; }
+.badge.error { background: #fdecea; color: #c0392b; }
+.badge.deleted { background: #eee; color: #999; }
+.badge.warn { background: #fff3e0; color: #d48806; }
+
+/* 授权矩阵 */
+.matrix td, .matrix th { text-align: center; }
+.matrix td:first-child, .matrix th:first-child { text-align: left; }
+.matrix input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+.matrix tr.defaults-row td { background: #fffbe8; font-weight: 600; }
+
+.toolbar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+.conninfo { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 8px 0; }
+.conninfo dt { color: #777; }
+.conninfo dd { font-family: Consolas, monospace; font-size: 13px; }
+.pw-cell { display: flex; align-items: center; gap: 6px; }
+.empty-tip { text-align: center; color: #999; padding: 30px 0; }
+.section-desc { color: #666; font-size: 12.5px; margin-bottom: 10px; }

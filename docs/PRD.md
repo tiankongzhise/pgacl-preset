@@ -1,0 +1,97 @@
+# PRD — pgacl-preset
+
+版本：v1 初稿（2026-12-04，随首次实现批准）
+
+## 1. 用户与范围
+
+- 用户：单管理员（工具部署者本人），无多租户。
+- 目标：自助式 PostgreSQL 项目数据库开通与权限管理。
+- 核心主张：**一个项目 = 一个数据库**；正向授权；本工具只管理自己创建的资源。
+
+## 2. 核心流程
+
+### 2.1 首次启动
+
+1. 启动二进制，检查 `PGACL_KEY_PATH`：未设置或文件不存在 → 生成 32 字节密钥写入
+   `<二进制目录>/pgacl.pem`（0600），进程内 `os.Setenv` + Windows 下 `setx` 持久化（尽力而为），
+   日志提示。此后加解密正常进行。
+2. 初始化 SQLite（`<二进制目录>/pgacl.db`）。无管理员用户时：
+   - 环境变量 `PGACL_ADMIN_PASSWORD` 有值 → 用之创建/重置；
+   - 否则生成随机密码，**仅在控制台打印一次**（不写文件），提示尽快登录修改。
+3. 每次启动时若 `PGACL_ADMIN_PASSWORD` 已设置，均视为重置请求（便于遗忘密码恢复），处理完毕不影响后续运行。
+
+### 2.2 登录
+
+- 单用户登录页；bcrypt 校验；成功发 HttpOnly cookie（24h）。
+- 全部 `/api/*`（除 `/api/login`）需鉴权。
+
+### 2.3 预设管理（超管连接组）
+
+字段：名称、host、port（默认 5432）、超管用户名、密码（加密存储，保存后不回显）、
+maintenance 库（默认 postgres）、sslmode（disable/prefer/require，默认 prefer）、
+数据库前缀（默认 `pgacl_`）。
+操作：增删改查 + 「测试连接」。
+删除预设的前置条件：其下无 active 项目。
+
+### 2.4 项目生命周期
+
+1. 创建：选预设 + 输入项目名（`^[a-z][a-z0-9_]{1,40}$`）→ db 名 = `<前缀><项目名>`。
+   自动创建：admin 账号（`<db>_admin`）、readonly 账号（`<db>_ro`），随机密码，加密存储，UI 可查看。
+   SQL 序列见 ARCHITECTURE §4。
+2. 详情页：连接信息展示（host/port/db/user/password 可复制）、账号列表、表列表、授权管理。
+3. 删除项目：terminate 连接 → DROP DATABASE（FORCE 可用则用）→ DROP 全部本工具创建的角色
+   → SQLite 标记删除。全部幂等（IF EXISTS）。
+4. 刷新授权：对项目内全部账号按 SQLite 中的授权配置重新收敛（管理员在库外建新表后使用）。
+
+### 2.5 自定义账号与表级授权
+
+- 添加自定义账号：输入标识（label，`^[a-z][a-z0-9_]{0,30}$`）→ 角色名 `<db>_<label>`，随机密码。
+- 权限矩阵：行 = public schema 下的表（实时从 PG 查询），列 = SELECT/INSERT/UPDATE/DELETE。
+- 另有一行「未来新表默认权限」（ALTER DEFAULT PRIVILEGES），同样四列。
+- 保存 → 后端全量重放该账号授权（先 REVOKE ALL 再按配置 GRANT），保证收敛。
+- 写权限（INSERT/UPDATE/DELETE 任一）自动连带相关序列 USAGE+SELECT。
+- 操作：重置密码、删除账号（DROP ROLE 前 REVOKE 收尾）。
+
+## 3. 页面清单（前端 hash 路由）
+
+| 路由 | 页面 | 状态要求 |
+|---|---|---|
+| `#/login` | 登录 | 未登录唯一可访问 |
+| `#/presets` | 预设列表 + 新建/编辑弹窗 | 空态引导；密码字段编辑时留空=不变 |
+| `#/presets/:id` | 预设详情（连接信息+项目列表+新建项目） | 测试连接结果显示 |
+| `#/projects/:id` | 项目详情（账号/表/授权矩阵） | 加载/空/错误态 |
+
+## 4. API 概览（详见 ARCHITECTURE §6）
+
+```
+POST /api/login | POST /api/logout | GET /api/me
+GET/POST /api/presets | GET/PUT/DELETE /api/presets/{id} | POST /api/presets/{id}/test
+GET/POST /api/presets/{id}/projects
+GET/DELETE /api/projects/{id} | POST /api/projects/{id}/refresh-grants
+GET /api/projects/{id}/tables
+POST /api/projects/{id}/accounts
+DELETE /api/accounts/{id} | POST /api/accounts/{id}/reset-password
+GET/PUT /api/accounts/{id}/grants
+POST /api/change-password
+```
+
+错误统一 `{ "error": "中文描述" }` + 合适 HTTP 状态码。
+
+## 5. 非目标（v1 明确不做）
+
+- 多租户、多管理员、审计 UI（audit_log 仅落库）。
+- 非 public schema 的授权管理；列级权限；行级安全。
+- 非本工具创建的数据库/角色的发现、导入或管理。
+- 前端打包进二进制；HTTPS 终止（部署建议反向代理，见 DEVELOPMENT）。
+- 数据库备份/迁移工具。
+
+## 6. 验收标准（可验证）
+
+1. Windows 下 `pgacl-preset.exe` 启动自动生成 PEM 与 SQLite，控制台打印初始管理员密码。
+2. 登录后可创建预设并测试连接成功（真实阿里云 RDS）。
+3. 创建项目后：数据库带前缀存在；`_admin` 可连可建表；`_ro` 可连、可读 admin 建的表、
+   不可写、**无法连接其他数据库**、在其他库无任何新权限。
+4. 自定义账号按矩阵授权精确生效：四个权限独立验证；未授权表不可访问；写授权表自增插入成功。
+5. PG 实例的 template1/postgres 库、其他既有数据库与角色在整个过程中零变更（联调前后对比核查）。
+6. 删除项目后其库与角色全部消失，其他对象不受影响。
+7. Linux amd64 二进制交叉编译成功（`file` 验证 ELF）。

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>pgacl-preset · PostgreSQL 权限管理</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="topbar" class="hidden">
+  <span class="brand">pgacl-preset</span>
+  <nav id="breadcrumb"></nav>
+  <span class="spacer"></span>
+  <span id="whoami"></span>
+  <button id="btn-change-pw" class="link">修改密码</button>
+  <button id="btn-logout" class="link">退出</button>
+</header>
+<main id="app"></main>
+
+<!-- 通用弹窗 -->
+<div id="modal-mask" class="hidden">
+  <div id="modal">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div id="modal-error" class="error hidden"></div>
+    <div class="modal-actions">
+      <button id="modal-cancel">取消</button>
+      <button id="modal-ok" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,613 @@
+/* pgacl-preset 前端：无构建链 vanilla JS，hash 路由 SPA */
+'use strict';
+
+// ---------- 基础工具 ----------
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+function el(tag, attrs, children) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k === 'html') node.innerHTML = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    }
+  }
+  for (const c of children || []) {
+    if (c == null) continue;
+    node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return node;
+}
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+  });
+  let data = null;
+  const text = await res.text();
+  if (text) { try { data = JSON.parse(text); } catch { data = null; } }
+  if (!res.ok) {
+    if (res.status === 401 && !path.endsWith('/api/login')) {
+      location.hash = '#/login';
+      throw new Error('登录已过期');
+    }
+    throw new Error((data && data.error) || ('请求失败 ' + res.status));
+  }
+  return data;
+}
+
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = isErr ? 'err' : '';
+  t.classList.remove('hidden');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => t.classList.add('hidden'), 3000);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(
+    () => toast('已复制'),
+    () => toast('复制失败', true));
+}
+
+// ---------- 弹窗 ----------
+function openModal(title, bodyNode, onOk, okLabel) {
+  $('#modal-title').textContent = title;
+  const body = $('#modal-body');
+  body.innerHTML = '';
+  body.appendChild(bodyNode);
+  $('#modal-error').classList.add('hidden');
+  $('#modal-ok').textContent = okLabel || '确定';
+  $('#modal-mask').classList.remove('hidden');
+  return new Promise((resolve) => {
+    $('#modal-ok').onclick = async () => {
+      try {
+        const val = await onOk();
+        closeModal();
+        resolve(val);
+      } catch (e) {
+        const errBox = $('#modal-error');
+        errBox.textContent = e.message;
+        errBox.classList.remove('hidden');
+      }
+    };
+    $('#modal-cancel').onclick = () => { closeModal(); resolve(null); };
+  });
+}
+function closeModal() { $('#modal-mask').classList.add('hidden'); }
+
+function field(label, input) {
+  return el('label', { class: 'field' }, [el('span', { text: label }), input]);
+}
+function textInput(value, placeholder, type) {
+  const i = el('input', { type: type || 'text' });
+  if (value != null) i.value = value;
+  if (placeholder) i.placeholder = placeholder;
+  return i;
+}
+
+// ---------- 路由 ----------
+const routes = [
+  { pattern: /^#\/login$/, render: renderLogin },
+  { pattern: /^#\/presets$/, render: renderPresets },
+  { pattern: /^#\/presets\/(\d+)$/, render: (m) => renderPresetDetail(+m[1]) },
+  { pattern: /^#\/projects\/(\d+)$/, render: (m) => renderProject(+m[1]) },
+];
+
+async function route() {
+  const hash = location.hash || '#/presets';
+  const app = $('#app');
+  app.innerHTML = '';
+  const m = routes.find(r => r.pattern.test(hash));
+  if (!m) { location.hash = '#/presets'; return; }
+  const match = hash.match(m.pattern);
+  try {
+    await m.render(match);
+  } catch (e) {
+    app.innerHTML = `<div class="card"><div class="error">${esc(e.message)}</div></div>`;
+  }
+}
+
+function setBreadcrumb(items) {
+  const nav = $('#breadcrumb');
+  nav.innerHTML = '';
+  items.forEach((it, idx) => {
+    if (idx > 0) nav.appendChild(el('span', { text: ' / ' }));
+    if (it.href) nav.appendChild(el('a', { href: it.href, text: it.text }));
+    else nav.appendChild(el('span', { text: it.text }));
+  });
+}
+
+function showChrome(show) {
+  $('#topbar').classList.toggle('hidden', !show);
+}
+
+// ---------- 登录 ----------
+async function renderLogin() {
+  showChrome(false);
+  const app = $('#app');
+  const user = textInput('', '用户名');
+  const pass = el('input', { type: 'password' });
+  pass.placeholder = '密码';
+  const errBox = el('div', { class: 'error hidden' });
+  const btn = el('button', { class: 'primary', type: 'submit', text: '登录' });
+  btn.style.width = '100%';
+  const form = el('form', {}, [
+    field('用户名', user), field('密码', pass), errBox, btn,
+  ]);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errBox.classList.add('hidden');
+    try {
+      await api('POST', '/api/login', { username: user.value.trim(), password: pass.value });
+      location.hash = '#/presets';
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+    }
+  });
+  app.appendChild(el('div', { id: 'login-wrap', class: 'card' }, [
+    el('h1', { text: 'pgacl-preset' }),
+    el('div', { class: 'sub', text: 'PostgreSQL 项目数据库权限管理' }),
+    form,
+  ]));
+}
+
+// ---------- 预设列表 ----------
+async function renderPresets() {
+  showChrome(true);
+  setBreadcrumb([{ text: '预设列表' }]);
+  const app = $('#app');
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: '超管预设' }));
+  const toolbar = el('div', { class: 'toolbar' }, [
+    el('button', {
+      class: 'primary', text: '+ 新建预设',
+      onclick: () => openPresetModal(null),
+    }),
+  ]);
+  card.appendChild(toolbar);
+  const holder = el('div', { text: '加载中…', class: 'muted' });
+  card.appendChild(holder);
+  app.appendChild(card);
+
+  const presets = await api('GET', '/api/presets');
+  holder.innerHTML = '';
+  if (!presets || presets.length === 0) {
+    holder.appendChild(el('div', { class: 'empty-tip', text: '还没有预设。点击「新建预设」登记一组 PostgreSQL 超管连接。' }));
+    return;
+  }
+  const table = el('table', {}, [
+    el('thead', {}, [el('tr', {}, ['名称', '主机', '端口', '超管用户', '库前缀', 'sslmode', '操作'].map(t => el('th', { text: t })))]),
+  ]);
+  const tbody = el('tbody');
+  for (const p of presets) {
+    tbody.appendChild(el('tr', {}, [
+      el('td', {}, [el('a', { href: '#/presets/' + p.id, text: p.name })]),
+      el('td', { class: 'mono', text: p.host }),
+      el('td', { text: String(p.port) }),
+      el('td', { class: 'mono', text: p.superuser }),
+      el('td', { class: 'mono', text: p.db_prefix }),
+      el('td', { text: p.sslmode }),
+      el('td', {}, [
+        el('button', { class: 'small', text: '编辑', onclick: () => openPresetModal(p) }), ' ',
+        el('button', { class: 'small danger', text: '删除', onclick: () => delPreset(p) }),
+      ]),
+    ]));
+  }
+  table.appendChild(tbody);
+  holder.appendChild(table);
+}
+
+function openPresetModal(p) {
+  const isEdit = !!p;
+  const body = el('div');
+  const name = textInput(isEdit ? p.name : '', '例如：阿里云广州');
+  const host = textInput(isEdit ? p.host : '', '例如：pgm-xxx.pg.cn-guangzhou.rds.aliyuncs.com');
+  const port = el('input', { type: 'number' }); port.value = isEdit ? p.port : 5432;
+  const su = textInput(isEdit ? p.superuser : '', '例如：postgres');
+  const pw = el('input', { type: 'password' });
+  pw.placeholder = isEdit ? '留空表示不变' : '超管密码';
+  const mdb = textInput(isEdit ? p.maintenance_db : 'postgres', 'postgres');
+  const ssl = el('select', {}, ['prefer', 'require', 'disable', 'verify-ca', 'verify-full'].map(v =>
+    el('option', { value: v, text: v, ...(isEdit && p.sslmode === v ? { selected: '' } : {}) })));
+  const prefix = textInput(isEdit ? p.db_prefix : 'pgacl_', 'pgacl_');
+  body.append(
+    field('名称', name), field('主机', host), field('端口', port),
+    field('超管用户名', su), field('超管密码', pw), field('维护库', mdb),
+    field('SSL 模式', ssl), field('数据库前缀', prefix),
+    el('div', { class: 'muted', text: '前缀用于识别本工具创建的数据库与角色；存在项目后不可修改。' }),
+  );
+  openModal(isEdit ? '编辑预设' : '新建预设', body, async () => {
+    const payload = {
+      name: name.value.trim(), host: host.value.trim(), port: +port.value,
+      superuser: su.value.trim(), password: pw.value,
+      maintenance_db: mdb.value.trim() || 'postgres',
+      sslmode: ssl.value, db_prefix: prefix.value.trim() || 'pgacl_',
+    };
+    if (isEdit) {
+      await api('PUT', '/api/presets/' + p.id, payload);
+      toast('预设已更新');
+    } else {
+      await api('POST', '/api/presets', payload);
+      toast('预设已创建');
+    }
+    route();
+  });
+}
+
+async function delPreset(p) {
+  if (!confirm(`确认删除预设「${p.name}」？仅删除本地记录，不影响 PG 服务器。`)) return;
+  try {
+    await api('DELETE', '/api/presets/' + p.id);
+    toast('已删除');
+    route();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- 预设详情（项目列表） ----------
+async function renderPresetDetail(id) {
+  showChrome(true);
+  const app = $('#app');
+  const preset = await api('GET', '/api/presets/' + id);
+  setBreadcrumb([
+    { text: '预设列表', href: '#/presets' },
+    { text: preset.name },
+  ]);
+
+  // 连接信息卡
+  const infoCard = el('div', { class: 'card' });
+  infoCard.appendChild(el('h2', { text: '预设：' + preset.name }));
+  const dl = el('dl', { class: 'conninfo' }, [
+    el('dt', { text: '主机' }), el('dd', { text: preset.host + ':' + preset.port }),
+    el('dt', { text: '超管用户' }), el('dd', { text: preset.superuser }),
+    el('dt', { text: '维护库' }), el('dd', { text: preset.maintenance_db }),
+    el('dt', { text: '数据库前缀' }), el('dd', { text: preset.db_prefix }),
+    el('dt', { text: 'SSL' }), el('dd', { text: preset.sslmode }),
+  ]);
+  infoCard.appendChild(dl);
+  const testResult = el('span', { class: 'muted' });
+  const testBtn = el('button', {
+    class: 'small', text: '测试连接',
+    onclick: async () => {
+      testBtn.disabled = true;
+      testResult.textContent = ' 测试中…';
+      try {
+        const r = await api('POST', '/api/presets/' + id + '/test');
+        testResult.innerHTML = r.ok
+          ? ` <span class="ok">✔ 连接成功，PostgreSQL ${esc(r.server_version)}</span>`
+          : ` <span class="error">✘ ${esc(r.error)}</span>`;
+      } catch (e) {
+        testResult.textContent = ' ' + e.message;
+      } finally { testBtn.disabled = false; }
+    },
+  });
+  infoCard.appendChild(el('div', { class: 'toolbar' }, [testBtn, testResult]));
+  app.appendChild(infoCard);
+
+  // 项目卡
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: '项目（一个项目 = 一个数据库）' }));
+  const newName = textInput('', '项目名，小写字母开头，字母/数字/下划线');
+  newName.style.width = '320px';
+  const createBtn = el('button', {
+    class: 'primary', text: '+ 创建项目数据库',
+    onclick: async () => {
+      const name = newName.value.trim();
+      if (!name) { toast('请输入项目名', true); return; }
+      createBtn.disabled = true;
+      try {
+        await api('POST', `/api/presets/${id}/projects`, { name });
+        toast('项目已创建');
+        route();
+      } catch (e) { toast(e.message, true); createBtn.disabled = false; }
+    },
+  });
+  card.appendChild(el('div', { class: 'toolbar' }, [newName, createBtn]));
+  card.appendChild(el('div', {
+    class: 'section-desc',
+    text: `实际数据库名 = 前缀 + 项目名（如 ${preset.db_prefix}myapp）。创建时自动生成管理员与只读账号。`,
+  }));
+  const holder = el('div', { text: '加载中…', class: 'muted' });
+  card.appendChild(holder);
+  app.appendChild(card);
+
+  const projects = await api('GET', `/api/presets/${id}/projects`);
+  holder.innerHTML = '';
+  const active = (projects || []).filter(p => p.status !== 'deleted');
+  if (active.length === 0) {
+    holder.appendChild(el('div', { class: 'empty-tip', text: '还没有项目。' }));
+    return;
+  }
+  const table = el('table', {}, [
+    el('thead', {}, [el('tr', {}, ['项目名', '数据库', '状态', '服务器存在', '创建时间', '操作'].map(t => el('th', { text: t })))]),
+  ]);
+  const tbody = el('tbody');
+  for (const p of active) {
+    const existsCell = p.db_exists == null ? el('span', { class: 'muted', text: '未知' })
+      : p.db_exists ? el('span', { class: 'ok', text: '✔ 存在' })
+        : el('span', { class: 'error', text: '✘ 缺失' });
+    tbody.appendChild(el('tr', {}, [
+      el('td', {}, [el('a', { href: '#/projects/' + p.id, text: p.name })]),
+      el('td', { class: 'mono', text: p.db_name }),
+      el('td', {}, [el('span', { class: 'badge ' + p.status, text: p.status })]),
+      el('td', {}, [existsCell]),
+      el('td', { class: 'muted', text: p.created_at }),
+      el('td', {}, [
+        el('button', {
+          class: 'small danger', text: '删除项目',
+          onclick: () => delProject(p),
+        }),
+      ]),
+    ]));
+  }
+  table.appendChild(tbody);
+  holder.appendChild(table);
+}
+
+async function delProject(p) {
+  if (!confirm(`确认删除项目「${p.name}」？\n\n将删除数据库 ${p.db_name} 及其全部账号角色（不可恢复）！`)) return;
+  try {
+    await api('DELETE', '/api/projects/' + p.id);
+    toast('项目已删除');
+    route();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- 项目详情 ----------
+async function renderProject(id) {
+  showChrome(true);
+  const app = $('#app');
+  const data = await api('GET', '/api/projects/' + id);
+  const { project, preset, accounts } = data;
+  setBreadcrumb([
+    { text: '预设列表', href: '#/presets' },
+    { text: preset.name, href: '#/presets/' + preset.id },
+    { text: project.name },
+  ]);
+
+  // 连接信息
+  const infoCard = el('div', { class: 'card' });
+  infoCard.appendChild(el('h2', {}, [
+    document.createTextNode('项目：' + project.name + ' '),
+    el('span', { class: 'badge ' + project.status, text: project.status }),
+  ]));
+  infoCard.appendChild(el('dl', { class: 'conninfo' }, [
+    el('dt', { text: '数据库' }), el('dd', { text: project.db_name }),
+    el('dt', { text: '主机' }), el('dd', { text: preset.host + ':' + preset.port }),
+    el('dt', { text: '连接串模板' }),
+    el('dd', { text: `postgresql://<账号>:<密码>@${preset.host}:${preset.port}/${project.db_name}` }),
+  ]));
+  const refreshBtn = el('button', {
+    class: 'small', text: '刷新授权（收敛漂移）',
+    onclick: async () => {
+      refreshBtn.disabled = true;
+      try {
+        const r = await api('POST', `/api/projects/${id}/refresh-grants`);
+        toast(`授权已重放（${r.custom_accounts_applied} 个自定义账号）`);
+      } catch (e) { toast(e.message, true); } finally { refreshBtn.disabled = false; }
+    },
+  });
+  infoCard.appendChild(el('div', { class: 'toolbar' }, [refreshBtn]));
+  app.appendChild(infoCard);
+
+  // 账号列表
+  const accCard = el('div', { class: 'card' });
+  accCard.appendChild(el('h3', { text: '数据库账号' }));
+  const accTable = el('table', {}, [
+    el('thead', {}, [el('tr', {}, ['账号', '类型', '密码', '操作'].map(t => el('th', { text: t })))]),
+  ]);
+  const accBody = el('tbody');
+  for (const a of accounts) {
+    const pwCell = el('td', {}, [pwViewer(a.password)]);
+    const ops = el('td');
+    ops.appendChild(el('button', {
+      class: 'small', text: '重置密码',
+      onclick: async () => {
+        if (!confirm(`确认重置 ${a.username} 的密码？旧密码立即失效。`)) return;
+        try {
+          const r = await api('POST', `/api/accounts/${a.id}/reset-password`);
+          toast('密码已重置');
+          route();
+        } catch (e) { toast(e.message, true); }
+      },
+    }));
+    if (a.kind === 'custom') {
+      ops.appendChild(document.createTextNode(' '));
+      ops.appendChild(el('button', {
+        class: 'small danger', text: '删除',
+        onclick: async () => {
+          if (!confirm(`确认删除账号 ${a.username}？`)) return;
+          try {
+            await api('DELETE', '/api/accounts/' + a.id);
+            toast('已删除');
+            route();
+          } catch (e) { toast(e.message, true); }
+        },
+      }));
+    }
+    accBody.appendChild(el('tr', {}, [
+      el('td', { class: 'mono', text: a.username }),
+      el('td', {}, [el('span', { class: 'badge ' + a.kind, text: { admin: '管理员', readonly: '只读', custom: '自定义' }[a.kind] })]),
+      pwCell, ops,
+    ]));
+  }
+  accTable.appendChild(accBody);
+  accCard.appendChild(accTable);
+
+  // 新建自定义账号
+  const newLabel = textInput('', '标识，如 etl 或 report');
+  newLabel.style.width = '240px';
+  accCard.appendChild(el('h3', { text: '新增自定义账号' }));
+  accCard.appendChild(el('div', { class: 'toolbar' }, [
+    newLabel,
+    el('button', {
+      class: 'primary', text: '+ 创建',
+      onclick: async () => {
+        const label = newLabel.value.trim();
+        if (!label) { toast('请输入标识', true); return; }
+        try {
+          await api('POST', `/api/projects/${id}/accounts`, { label });
+          toast('账号已创建');
+          route();
+        } catch (e) { toast(e.message, true); }
+      },
+    }),
+    el('span', { class: 'muted', text: `角色名 = ${project.db_name}_<标识>，创建后在下方配置表权限` }),
+  ]));
+  app.appendChild(accCard);
+
+  // 授权矩阵（仅自定义账号）
+  const customs = accounts.filter(a => a.kind === 'custom');
+  if (customs.length > 0) {
+    const tables = await api('GET', `/api/projects/${id}/tables`);
+    for (const a of customs) {
+      app.appendChild(await buildGrantsCard(id, a, tables));
+    }
+  } else {
+    const tip = el('div', { class: 'card' }, [
+      el('h3', { text: '表权限' }),
+      el('div', { class: 'empty-tip', text: '创建自定义账号后，这里会出现按表的 SELECT/INSERT/UPDATE/DELETE 授权矩阵。' }),
+    ]);
+    app.appendChild(tip);
+  }
+}
+
+function pwViewer(password) {
+  const span = el('span', { class: 'mono', text: '••••••••••••' });
+  let shown = false;
+  const eye = el('button', {
+    class: 'link small', text: '显示', type: 'button',
+    onclick: () => {
+      shown = !shown;
+      span.textContent = shown ? password : '••••••••••••';
+      eye.textContent = shown ? '隐藏' : '显示';
+    },
+  });
+  eye.style.cssText = 'background:none;border:none;color:#2f6fed;cursor:pointer;font-size:12px';
+  const copy = el('button', {
+    class: 'link small', text: '复制', type: 'button',
+    onclick: () => copyText(password),
+  });
+  copy.style.cssText = 'background:none;border:none;color:#2f6fed;cursor:pointer;font-size:12px';
+  return el('div', { class: 'pw-cell' }, [span, eye, copy]);
+}
+
+async function buildGrantsCard(projectID, account, tables) {
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h3', { text: `表权限矩阵：${account.username}` }));
+  const grants = await api('GET', `/api/accounts/${account.id}/grants`);
+  const grantMap = {};
+  for (const g of grants.tables || []) grantMap[g.table_name] = g;
+
+  card.appendChild(el('div', {
+    class: 'section-desc',
+    text: '勾选即授权。「未来新表默认权限」对管理员之后新建的表自动生效；已有表改动保存后立即生效。',
+  }));
+
+  const table = el('table', { class: 'matrix' });
+  table.appendChild(el('thead', {}, [el('tr', {},
+    ['表名', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'].map(t => el('th', { text: t })))]));
+  const tbody = el('tbody');
+
+  function cb(checked) {
+    const c = el('input', { type: 'checkbox' });
+    c.checked = !!checked;
+    return c;
+  }
+  const rows = [];
+  if (!tables || tables.length === 0) {
+    tbody.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'empty-tip', text: '库中还没有表。用管理员账号建表后刷新本页。' })]));
+  }
+  for (const t of tables || []) {
+    const g = grantMap[t.name] || {};
+    const cs = cb(g.can_select), ci = cb(g.can_insert), cu = cb(g.can_update), cd = cb(g.can_delete);
+    rows.push({ name: t.name, cs, ci, cu, cd });
+    tbody.appendChild(el('tr', {}, [
+      el('td', { class: 'mono', text: t.name }),
+      el('td', {}, [cs]), el('td', {}, [ci]), el('td', {}, [cu]), el('td', {}, [cd]),
+    ]));
+  }
+  // 默认权限行
+  const d = grants.defaults || {};
+  const ds = cb(d.can_select), di = cb(d.can_insert), du = cb(d.can_update), dd = cb(d.can_delete);
+  tbody.appendChild(el('tr', { class: 'defaults-row' }, [
+    el('td', { text: '未来新表默认权限' }),
+    el('td', {}, [ds]), el('td', {}, [di]), el('td', {}, [du]), el('td', {}, [dd]),
+  ]));
+  table.appendChild(tbody);
+  card.appendChild(table);
+
+  const saveBtn = el('button', {
+    class: 'primary', text: '保存授权',
+    onclick: async () => {
+      saveBtn.disabled = true;
+      const payload = {
+        tables: rows.map(r => ({
+          table_name: r.name,
+          can_select: r.cs.checked, can_insert: r.ci.checked,
+          can_update: r.cu.checked, can_delete: r.cd.checked,
+        })),
+        defaults: {
+          can_select: ds.checked, can_insert: di.checked,
+          can_update: du.checked, can_delete: dd.checked,
+        },
+      };
+      try {
+        await api('PUT', `/api/accounts/${account.id}/grants`, payload);
+        toast('授权已保存并应用');
+      } catch (e) { toast(e.message, true); } finally { saveBtn.disabled = false; }
+    },
+  });
+  card.appendChild(el('div', { class: 'toolbar', style: 'margin-top:12px' }, [saveBtn]));
+  return card;
+}
+
+// ---------- 顶栏 ----------
+async function boot() {
+  $('#btn-logout').onclick = async () => {
+    try { await api('POST', '/api/logout'); } catch { /* 忽略 */ }
+    location.hash = '#/login';
+  };
+  $('#btn-change-pw').onclick = openChangePassword;
+  window.addEventListener('hashchange', route);
+  // 会话探测
+  try {
+    const me = await api('GET', '/api/me');
+    $('#whoami').textContent = me.username;
+    if (!location.hash || location.hash === '#/login') location.hash = '#/presets';
+    else route();
+  } catch {
+    location.hash = '#/login';
+  }
+  if (!location.hash) location.hash = '#/login';
+}
+
+function openChangePassword() {
+  const oldPw = el('input', { type: 'password' });
+  const newPw = el('input', { type: 'password' });
+  const newPw2 = el('input', { type: 'password' });
+  const body = el('div', {}, [
+    field('原密码', oldPw), field('新密码（至少 8 位）', newPw), field('重复新密码', newPw2),
+  ]);
+  openModal('修改登录密码', body, async () => {
+    if (newPw.value !== newPw2.value) throw new Error('两次输入的新密码不一致');
+    await api('POST', '/api/change-password', { old_password: oldPw.value, new_password: newPw.value });
+    toast('密码已修改');
+  });
+}
+
+boot();
