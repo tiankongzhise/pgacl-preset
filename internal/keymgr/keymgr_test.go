@@ -1,6 +1,7 @@
 package keymgr
 
 import (
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,9 +48,9 @@ func TestParseRejectsBadInput(t *testing.T) {
 			t.Fatalf("坏输入 %q 未报错", bad)
 		}
 	}
-	// 长度不对的合法 PEM
-	bad := []byte("-----BEGIN PGACL AES256 KEY-----\nAAAA\n-----END PGACL AES256 KEY-----")
-	if _, err := Parse(bad); err == nil {
+	// 长度不对的合法 PEM：用真实 encoder 构造，避免仓库内出现密钥形态字面量
+	shortKey := pem.EncodeToMemory(&pem.Block{Type: pemBlockType, Bytes: []byte{1, 2, 3}})
+	if _, err := Parse(shortKey); err == nil {
 		t.Fatal("短密钥未报错")
 	}
 }

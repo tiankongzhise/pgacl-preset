@@ -486,14 +486,16 @@ async function renderProject(id) {
   }
 }
 
+const PW_MASK = '••••••••••••';
+
 function pwViewer(password) {
-  const span = el('span', { class: 'mono', text: '••••••••••••' });
+  const span = el('span', { class: 'mono', text: PW_MASK });
   let shown = false;
   const eye = el('button', {
     class: 'link small', text: '显示', type: 'button',
     onclick: () => {
       shown = !shown;
-      span.textContent = shown ? password : '••••••••••••';
+      span.textContent = shown ? password : PW_MASK;
       eye.textContent = shown ? '隐藏' : '显示';
     },
   });

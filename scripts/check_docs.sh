@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 fail=0
 
 echo "== 秘密扫描（跟踪文件）=="
-# 匹配常见秘密模式；AGENTS/文档中的变量名提及不算泄露，只查赋值形态
-if git ls-files 2>/dev/null | grep -v '^docs/' | grep -v '^\.git' | xargs grep -nIE \
+# 匹配常见秘密模式；排除本扫描器自身（含模式定义）与 docs（仅提及变量名）
+if git ls-files 2>/dev/null | grep -v '^docs/' | grep -v '^\.git' | grep -v '^scripts/check_docs\.sh$' | xargs grep -nIE \
   'password\s*[:=]\s*["'"'"'][^"'"'"']{6,}|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|BEGIN PGACL AES256 KEY' 2>/dev/null; then
   echo "!! 发现疑似秘密内容"
   fail=1
@@ -25,24 +25,33 @@ fi
 echo "== markdown 本地链接检查 =="
 check_links() {
   local file="$1"
-  grep -oE '\]\(([^)]+)\)' "$file" 2>/dev/null | sed 's/^](//; s/)$//' | while read -r link; do
+  local links
+  links=$(grep -oE '\]\(([^)]+)\)' "$file" 2>/dev/null | sed 's/^](//; s/)$//' || true)
+  [ -z "$links" ] && return 0
+  while IFS= read -r link; do
     case "$link" in
-      http*|'*'*) continue ;;
+      http*|\**) continue ;;
     esac
-    # 去锚点
     target="${link%%#*}"
     [ -z "$target" ] && continue
     dir=$(dirname "$file")
     if [ ! -e "$dir/$target" ]; then
       echo "!! $file: 死链 $link"
-      fail=1
+      return 1
     fi
-  done
+  done <<< "$links"
+  return 0
 }
 shopt -s nullglob globstar
+linkfail=0
 for f in AGENTS.md README.md docs/*.md docs/**/*.md; do
-  [ -f "$f" ] && check_links "$f"
+  if [ -f "$f" ]; then
+    check_links "$f" || linkfail=1
+  fi
 done
+if [ "$linkfail" -ne 0 ]; then
+  fail=1
+fi
 echo "链接检查完成"
 
 echo "== Go 格式与静态检查 =="
