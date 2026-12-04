@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 阶段 | 实现/联调（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | **v0.1.0 已发版**，待成品验收 |
+| 状态 | **v0.1.1 已发版**，待成品验收 |
 | 下一门 | 成品验收（用户验收 PRD §6 验收标准） |
 
 ## 验证快照（仅记本地实测，标注日期；CI/远端状态不写入此表）
@@ -37,6 +37,7 @@
 | 2026-12-04 | 连接信息展示变更后：`node --check web/app.js` | 通过；预设/项目详情新增「数据库地址」「端口」独立行并保留原「主机 host:port」行 |
 | 2026-12-04 | 本轮 UI 修正提交前：`go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；dist/ 双平台产物重建成功 |
 | 2026-12-04 | CR-0001 授权矩阵未保存提醒：mock API 浏览器实测 + `go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 通过：勾选后出现未生效警告、还原后消失、保存后消失；dirty 切 tab 弹窗，「留在当前标签」保留编辑态，「丢弃并切换」后原账号恢复已保存状态；批量操作也触发警告；dist/ 双平台产物重建成功 |
+| 2026-12-04 | v0.1.1 release workflow + Release API 核查 | 成功：PR CI verify 与 release 均 success；linux tar.gz 5220668B / windows zip 5268657B 附件在库 |
 
 （后续实测结果追加于此）
 
@@ -52,3 +53,4 @@
 - 2026-12-04：项目发现完成；范围/粒度/流程三项用户裁量已确认（见 DECISIONS）；文档体系建立。
 - 2026-12-04：后端/前端/单测/双平台构建完成；真实 PG（阿里云 RDS 18.6）35 项联调全过，
   含零影响终检。待用户对成品验收。
+- 2026-12-04：v0.1.1 发版完成：PR #1 squash 合并，开发分支已清理；release workflow 成功并生成双平台附件。
