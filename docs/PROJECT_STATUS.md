@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 阶段 | 实现/联调（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | **v0.1.1 已发版**，待成品验收 |
+| 状态 | **v0.2.0 已发版**，待成品验收 |
 | 下一门 | 成品验收（用户验收 PRD §6 验收标准） |
 
 ## 验证快照（仅记本地实测，标注日期；CI/远端状态不写入此表）
@@ -38,6 +38,11 @@
 | 2026-12-04 | 本轮 UI 修正提交前：`go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；dist/ 双平台产物重建成功 |
 | 2026-12-04 | CR-0001 授权矩阵未保存提醒：mock API 浏览器实测 + `go test ./...` / `bash scripts/check_docs.sh` / `node --check web/app.js` / `bash scripts/build.sh` | 通过：勾选后出现未生效警告、还原后消失、保存后消失；dirty 切 tab 弹窗，「留在当前标签」保留编辑态，「丢弃并切换」后原账号恢复已保存状态；批量操作也触发警告；dist/ 双平台产物重建成功 |
 | 2026-12-04 | v0.1.1 release workflow + Release API 核查 | 成功：PR CI verify 与 release 均 success；linux tar.gz 5220668B / windows zip 5268657B 附件在库 |
+| 2026-12-05 | CR-0002 合并前验证：`bash scripts/check_docs.sh` / `go test ./...` / `go vet ./...` / `bash -n scripts/worktree_status.sh` / `bash scripts/worktree_status.sh` | 全部通过；脚本正确枚举 main、agent-access、worktree-governance 三个 worktree |
+| 2026-12-05 | CR-0003 真实阿里云 RDS PG 18.6 联调：`go run ./tooling/pgtest` | **61/61 通过**：原 35 项基线 + agent 契约/provisioning/token 一次性/custom 未来表默认权限/feedback valid/rejected/revoke/preset 删除保护；最终数据库与角色清单精确回到基线 |
+| 2026-12-05 | CR-0003 合并后 main 验证：`go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/check_docs.sh` / `bash scripts/build.sh` | 全部通过；Windows PE32+ 与 Linux ELF x86-64 产物重建成功 |
+| 2026-12-05 | push 前守卫扫描 | 无 AI 署名；待推送作者均为 notebook <tiankongzhise@163.com> |
+| 2026-12-05 | v0.2.0 CI/release workflow + Release API 核查 | 成功：main CI success；release success；linux tar.gz 5259397B / windows zip 5307535B 附件在库 |
 
 （后续实测结果追加于此）
 
@@ -45,8 +50,7 @@
 
 | # | 事项 | 阻塞? |
 |---|---|---|
-| U1 | 阿里云 RDS 账号实际权限边界（CREATE ROLE/DATABASE、ALTER DEFAULT PRIVILEGES 可用性） | 否，联调阶段确认 |
-| U2 | 仓库本地身份 `notebook <tiankongzhise@163.com>` 待用户最终确认（证据见 D-0005） | 否 |
+| - | 暂无未决事项；等待用户成品验收 | - |
 
 ## 已完成里程碑
 
@@ -54,3 +58,6 @@
 - 2026-12-04：后端/前端/单测/双平台构建完成；真实 PG（阿里云 RDS 18.6）35 项联调全过，
   含零影响终检。待用户对成品验收。
 - 2026-12-04：v0.1.1 发版完成：PR #1 squash 合并，开发分支已清理；release workflow 成功并生成双平台附件。
+- 2026-12-05：CR-0002 worktree 并行开发治理合并入 main；任务卡、状态扫描、合并顺序与冲突治理规则生效。
+- 2026-12-05：CR-0003 agent 一次性开通与反馈治理合并入 main；真实 PG 联调 61/61 通过且零影响回到基线。
+- 2026-12-05：v0.2.0 发版完成：main CI 与 release workflow 均 success，双平台附件已核实。
