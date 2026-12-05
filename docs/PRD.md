@@ -81,10 +81,27 @@ POST /api/change-password
 ## 5. 非目标（v1 明确不做）
 
 - 多租户、多管理员、审计 UI（audit_log 仅落库）。
-- 非 public schema 的授权管理；列级权限；行级安全。
+- 非 public schema 的授权管理（边界与演进路径见 §5.1）；列级权限；行级安全。
 - 非本工具创建的数据库/角色的发现、导入或管理。
 - 前端打包进二进制；HTTPS 终止（部署建议反向代理，见 DEVELOPMENT）。
 - 数据库备份/迁移工具。
+
+### 5.1 schema 支持边界（v1 仅 public schema）
+
+**授权范围**：v1 的全部授权能力仅限各项目库的 `public` schema——授权矩阵只列出
+public 表；`_ro` 的只读覆盖、自定义账号的 schema USAGE 与表级授权、未来表默认权限
+（ALTER DEFAULT PRIVILEGES）均只作用于 public。
+
+**部署约束**：由本工具管理的项目，其应用应将表建于 `public` schema。使用非 public
+schema 的应用不受本工具保护：其表不出现在授权矩阵中，`_ro` 与自定义账号对其不可达
+（`_admin` 作为库 owner 不受影响，应用自身功能不受限，受限的是本工具发放的只读/
+自定义账号）。
+
+**演进路径**：若未来业务扩展到需要完整 schema 支持（非 public schema 的表可见性与
+授权管理），属于对已批准基线的实质变更，须先建立 CR 经批准后作完整迭代——数据模型、
+授权引擎、矩阵 UI、测试用例联动改造，不做局部补丁式支持。设计已预留扩展位：
+`table_grants.schema_name` 列存在且授权引擎 SQL 按 schema 参数化，当前由硬校验
+限定仅放行 public。
 
 ## 6. 验收标准（可验证）
 
