@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "scan": {
+    "include": [
+      "*.md",
+      "docs/**/*.md"
+    ],
+    "exclude": [
+      "docs/changes/**"
+    ]
+  },
+  "facts": [
+    {
+      "id": "project-status",
+      "authority": "docs/PROJECT_STATUS.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/WORKTREE_GOVERNANCE.md",
+        "docs/BRANCHING.md",
+        "docs/INFORMATION_AUTHORITY.md"
+      ],
+      "forbiddenElsewhere": [
+        "当前阶段",
+        "未决事项"
+      ]
+    },
+    {
+      "id": "decisions",
+      "authority": "docs/DECISIONS.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/INFORMATION_AUTHORITY.md"
+      ],
+      "forbiddenElsewhere": [
+        "批准证据"
+      ]
+    },
+    {
+      "id": "branching-policy",
+      "authority": "docs/BRANCHING.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/GIT_GOVERNANCE.md",
+        "docs/WORKTREE_GOVERNANCE.md",
+        "docs/CI_CD.md",
+        "docs/INFORMATION_AUTHORITY.md"
+      ],
+      "forbiddenElsewhere": [
+        "open-main-PR gate",
+        "feature freshness"
+      ]
+    },
+    {
+      "id": "versioning-policy",
+      "authority": "docs/VERSIONING.md",
+      "allowedIn": [
+        "CHANGELOG.md",
+        "docs/CI_CD.md",
+        "docs/INFORMATION_AUTHORITY.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": [
+        "Semantic Versioning"
+      ]
+    },
+    {
+      "id": "artifact-policy",
+      "authority": "docs/ARTIFACT_GOVERNANCE.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/DEVELOPMENT.md",
+        "docs/GIT_GOVERNANCE.md",
+        "docs/INFORMATION_AUTHORITY.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/TEST_PLAN.md",
+        "docs/THREAT_MODEL.md"
+      ],
+      "forbiddenElsewhere": [
+        "pgacl_smoke_pgtest"
+      ]
+    }
+  ]
+}

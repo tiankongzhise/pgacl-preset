@@ -62,6 +62,32 @@ if [ "$linkfail" -ne 0 ]; then
 fi
 echo "链接检查完成"
 
+
+echo "== Python 治理检查脚本可编译 =="
+export PYTHONIOENCODING=utf-8
+PY=python
+if ! command -v python >/dev/null 2>&1; then
+  PY=python3
+fi
+if command -v "$PY" >/dev/null 2>&1; then
+  if "$PY" -m py_compile scripts/check_*.py; then
+    echo "ok"
+  else
+    echo "!! Python 检查脚本编译失败"
+    fail=1
+  fi
+else
+  echo "!! python/python3 不在 PATH"
+  fail=1
+fi
+
+echo "== 文档权威/状态/生命周期/Git/版本治理 =="
+if ! "$PY" scripts/check_doc_authority.py; then fail=1; fi
+if ! "$PY" scripts/check_project_status.py --require-sections; then fail=1; fi
+if ! "$PY" scripts/check_doc_lifecycle.py; then fail=1; fi
+if ! "$PY" scripts/check_git_policy.py --require-local-identity; then fail=1; fi
+if ! "$PY" scripts/check_version.py; then fail=1; fi
+
 echo "== Go 格式与静态检查 =="
 if command -v go >/dev/null 2>&1; then
   unformatted=$(gofmt -l cmd internal tooling 2>/dev/null || true)

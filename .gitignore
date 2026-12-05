@@ -21,6 +21,10 @@ tooling/wincredread/wincredread
 # worktree 并行开发本地任务卡
 /.worktree-task.md
 
+# Python 本地缓存
+__pycache__/
+*.pyc
+
 # 系统/编辑器
 .DS_Store
 Thumbs.db

@@ -1,0 +1,33 @@
+# Changelog
+
+本项目使用 Semantic Versioning；版本规则见 `docs/VERSIONING.md`。
+
+## Unreleased
+
+### Governance
+
+- 建立 main 分支保护、PR+CI 门禁、版本治理、文档权威与安全威胁模型治理（CR-0005）。
+
+## v0.2.0 - 2026-12-05
+
+### Added
+
+- agent 一次性 access token、公开契约、provisioning 与 feedback 治理。
+- WebUI agent token 创建、吊销与反馈处理。
+
+### Validation
+
+- 真实阿里云 RDS PostgreSQL 联调 61/61 通过，最终数据库与角色清单回到基线。
+
+## v0.1.1 - 2026-12-04
+
+### Fixed
+
+- 授权矩阵未保存变更提醒、切换确认与界面澄清。
+
+## v0.1.0 - 2026-12-04
+
+### Added
+
+- PostgreSQL 项目数据库权限自助管理首个完整实现。
+- CI/release 流水线与 Linux 部署、用户文档。
