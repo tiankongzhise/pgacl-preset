@@ -19,6 +19,7 @@
 | 静态检查 | `go vet ./...` |
 | 文档链接/秘密扫描 | `bash scripts/check_docs.sh` |
 | worktree 并行状态 | `bash scripts/worktree_status.sh` |
+| push 前本地门禁 | `python scripts/check_prepush.py` |
 | 真实 PG 联调 | 先启动服务，再 `go run ./tooling/pgtest` |
 | smoke 账本检查 | `go run ./tooling/smokeclean -dir .smoke` |
 | smoke PG 清理并删除沙箱 | `go run ./tooling/smokeclean -dir .smoke -clean -remove-dir` |
@@ -41,7 +42,7 @@
 - 注释仅写非显然原因；导出符号注释按 godoc 惯例简写。
 - 前端：无构建链，2 空格缩进，中文界面文案，fetch 封装在 `app.js` 顶部。
 - 任何 PG SQL 拼接：标识符 `pq.QuoteIdentifier`、字面值 `pq.QuoteLiteral`，禁止 fmt.Sprintf 直插。
-- 变更聚焦当前任务；不夹带无关重构。
+- 变更聚焦当前任务；不夹带无关重构；main 工作区不做直接入库修改，一切修改走分支 + PR，详见 `docs/BRANCHING.md`。
 - 多 worktree 并行开发必须先建 `.worktree-task.md`，并用 `bash scripts/worktree_status.sh` 检查；
   任务卡格式、热点文件与冲突治理见 `docs/WORKTREE_GOVERNANCE.md`。
 - 测试/工具/构建产物生命周期见 `docs/ARTIFACT_GOVERNANCE.md`：开发工具优先 `go run`，

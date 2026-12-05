@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "scan": {
+    "include": [
+      "*.md",
+      "docs/**/*.md"
+    ],
+    "exclude": [
+      "docs/changes/**"
+    ]
+  },
+  "facts": [
+    {
+      "id": "project-status",
+      "authority": "docs/PROJECT_STATUS.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/WORKTREE_GOVERNANCE.md",
+        "docs/BRANCHING.md",
+        "docs/INFORMATION_AUTHORITY.md"
+      ],
+      "forbiddenElsewhere": [
+        "当前阶段",
+        "未决事项"
+      ]
+    },
+    {
+      "id": "decisions",
+      "authority": "docs/DECISIONS.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/INFORMATION_AUTHORITY.md"
+      ],
+      "forbiddenElsewhere": [
+        "批准证据"
+      ]
+    },
+    {
+      "id": "branching-policy",
+      "authority": "docs/BRANCHING.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/GIT_GOVERNANCE.md",
+        "docs/WORKTREE_GOVERNANCE.md",
+        "docs/CI_CD.md",
+        "docs/INFORMATION_AUTHORITY.md"
+      ],
+      "forbiddenElsewhere": [
+        "open-main-PR gate",
+        "feature freshness"
+      ]
+    },
+    {
+      "id": "versioning-policy",
+      "authority": "docs/VERSIONING.md",
+      "allowedIn": [
+        "CHANGELOG.md",
+        "docs/CI_CD.md",
+        "docs/INFORMATION_AUTHORITY.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": [
+        "Semantic Versioning"
+      ]
+    },
+    {
+      "id": "artifact-policy",
+      "authority": "docs/ARTIFACT_GOVERNANCE.md",
+      "allowedIn": [
+        "AGENTS.md",
+        "docs/DEVELOPMENT.md",
+        "docs/GIT_GOVERNANCE.md",
+        "docs/INFORMATION_AUTHORITY.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/TEST_PLAN.md",
+        "docs/THREAT_MODEL.md"
+      ],
+      "forbiddenElsewhere": [
+        "pgacl_smoke_pgtest"
+      ]
+    },
+    {
+      "id": "prd",
+      "authority": "docs/PRD.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "architecture",
+      "authority": "docs/ARCHITECTURE.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "development-commands",
+      "authority": "docs/DEVELOPMENT.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "test-plan",
+      "authority": "docs/TEST_PLAN.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "git-policy",
+      "authority": "docs/GIT_GOVERNANCE.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "worktree-policy",
+      "authority": "docs/WORKTREE_GOVERNANCE.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "ci-cd-policy",
+      "authority": "docs/CI_CD.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "threat-model",
+      "authority": "docs/THREAT_MODEL.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "license-text",
+      "authority": "LICENSE",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "user-guide",
+      "authority": "docs/USER_GUIDE.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "deployment",
+      "authority": "docs/DEPLOYMENT.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "project-discovery",
+      "authority": "docs/PROJECT_DISCOVERY.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    },
+    {
+      "id": "commit-messages",
+      "authority": "docs/COMMIT_MESSAGES.md",
+      "allowedIn": [
+        "docs/INFORMATION_AUTHORITY.md",
+        "AGENTS.md",
+        "README.md"
+      ],
+      "forbiddenElsewhere": []
+    }
+  ]
+}

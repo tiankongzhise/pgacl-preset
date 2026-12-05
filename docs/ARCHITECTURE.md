@@ -17,6 +17,7 @@ web/                       index.html / app.js / style.css（不进二进制）
 tooling/pgtest             真实 PG 联调驱动（不进产品）
 tooling/smokeclean         smoke 账本检查与 PG 清理工具（不进产品）
 tooling/ghsetup            GitHub API 辅助工具（不进产品）
+tooling/ghprotect          GitHub main branch protection 核验/应用工具（不进产品）
 tooling/wincredread        开发期一次性工具：读 Windows 凭据管理器（不进产品）
 ```
 

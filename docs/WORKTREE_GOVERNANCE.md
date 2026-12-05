@@ -11,7 +11,7 @@
 - 并行工作区：`E:\github\pgacl-preset-worktrees\<task-slug>`。
 - 一个需求一个分支、一个 worktree；分支命名沿用 `feat|fix|chore|docs/<kebab>`。
 - 功能开发原则上不直接在主工作区进行；主工作区只做集成、验收、状态更新与少量经用户确认的热修复。
-- push、PR merge、删除分支仍按 `GIT_GOVERNANCE.md` 的当次授权执行；本文不扩大授权。
+- push、PR merge、删除分支仍按 `GIT_GOVERNANCE.md` 与 `docs/BRANCHING.md` 的当次授权执行；本文不扩大授权。所有入库修改必须走分支 + PR，main 工作区只做集成核验，不做直接修改。
 
 ## 2. 任务卡（每个非 main worktree 必填）
 
@@ -65,13 +65,12 @@ ahead/behind、最近 commit，以及任务卡中的 CR/status/summary/scope/exc
 
 以下文件并行修改时必须先登记并遵守合并顺序：
 
-- `docs/PROJECT_STATUS.md`：单一状态权威，只允许 main 集成侧在合并/验收后更新；功能 worktree 不直接修改。
+- `docs/PROJECT_STATUS.md`：单一状态权威；功能 worktree 不直接修改。由于 main 已禁止直接修改，合并后的状态补记也必须通过短生命周期 `docs/status-*` 分支 PR 完成。
 - `internal/store/store.go`：SQLite migration 顺序敏感。
 - `internal/api/api.go`、`web/app.js`：路由与前端单文件热点。
 - `AGENTS.md`、`docs/PRD.md`、`docs/ARCHITECTURE.md`：治理/需求/架构基线。
 
-功能 worktree 的验证证据先写 `.worktree-task.md`；合并入 main 后由集成侧把最终状态写入
-`docs/PROJECT_STATUS.md`。
+功能 worktree 的验证证据先写 `.worktree-task.md`；合并入 main 后由集成侧按 `docs/BRANCHING.md` 的状态补记 PR 流程把最终状态写入 `docs/PROJECT_STATUS.md`。
 
 ## 5. 合并顺序
 
@@ -94,7 +93,7 @@ ahead/behind、最近 commit，以及任务卡中的 CR/status/summary/scope/exc
   并确认既有数据库升级路径不变。已发布版本中出现过的 migration 顺序不得再改。
 - **语义冲突**：Git 无冲突但行为互相影响时暂停合并，由 owner 与集成者对照 PRD/ARCHITECTURE 判断；
   改变已批准基线时先更新或新增 CR 并经用户批准。
-- **`PROJECT_STATUS.md` 冲突**：功能分支一律放弃自己对该文件的修改，以 main 为准；最终状态由集成侧合并后更新。
+- **`PROJECT_STATUS.md` 冲突**：功能分支一律放弃自己对该文件的修改，以 main 为准；最终状态由集成侧通过状态补记 PR 更新。
 - **任务卡**：不入库，不产生 Git 冲突；内容过期由对应 worktree owner 更新。
 
 ## 7. CR 编号

@@ -44,4 +44,4 @@ bash scripts/build.sh
 
 ## License
 
-暂无（私有内部工具）。
+LGPL-2.1-only。许可证全文见 `LICENSE`；版本与发布规则见 `docs/VERSIONING.md`。

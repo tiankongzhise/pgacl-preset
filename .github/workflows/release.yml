@@ -18,6 +18,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: 版本与 tag 一致性检查
+        run: python3 scripts/check_version.py --require-release
+
       - name: 构建双平台产物
         run: bash scripts/build.sh
 

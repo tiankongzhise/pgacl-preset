@@ -26,6 +26,13 @@
 > 一律不得进入 git 仓库、文档、commit message 或对话明文。`.gitignore` 必须覆盖
 > `*.pem`、`*.db`、`*.db-*`、`dist/`、`admin_initial_password.txt`。
 
+
+> ⚠️ **main 保护与 PR/CI 门禁**（Main Protection Policy）：
+> `main` 禁止 direct push、force push、删除和直接工作区修改入库；一切入库修改必须从分支创建 PR，
+> 且 CI required check `verify` 成功后才能 squash merge。PR required approvals=0（单管理员现实），
+> 但“必须走 PR + CI 成功”不得绕过。详细规则见 `docs/BRANCHING.md` 与 `docs/GIT_GOVERNANCE.md`。
+> 修改约定必须先更新 DECISIONS 并经用户批准。
+
 <!-- CONSTRAINTS:END -->
 
 ## 最低阅读顺序
@@ -57,6 +64,11 @@
 | `docs/TEST_PLAN.md` | 测试用例与验收清单 | 验收/补测试时 |
 | `docs/DECISIONS.md` | 决策与批准证据（D-xxxx 编号） | 决策依据查询；每个决策写入 |
 | `docs/GIT_GOVERNANCE.md` | 分支/远端/身份/push 授权边界 | git 操作前 |
+| `docs/BRANCHING.md` | 分支生命周期、main 保护、PR/CI 门禁、integration queue | 建分支/开 PR/合并前必读 |
+| `docs/CI_CD.md` | CI 触发、required check、release 边界 | 改 workflow/合并/发版前必读 |
+| `docs/VERSIONING.md` | VERSION/tag/CHANGELOG/release 流程 | 发版或版本变化前必读 |
+| `docs/INFORMATION_AUTHORITY.md` | 信息权威来源与 registry | 新增文档/事实归属变化时必读 |
+| `docs/THREAT_MODEL.md` | 安全资产、信任边界、泄漏响应 | 处理凭据/安全变更前必读 |
 | `docs/WORKTREE_GOVERNANCE.md` | 多 worktree 任务卡、合并顺序、冲突治理 | 并行开发/建 worktree/解决冲突前必读 |
 | `docs/ARTIFACT_GOVERNANCE.md` | 测试/工具/构建产物生命周期、smoke 命名与清理 | 构建、smoke、真实 PG 联调、清理产物前必读 |
 | `docs/COMMIT_MESSAGES.md` | commit 规范（中文、结构化正文） | 提交前 |
@@ -77,7 +89,7 @@
 - 远端 SSH-first：`git@github-tk:tiankongzhise/pgacl-preset.git`（`github-tk` 为 ~/.ssh/config 既有别名）。
   HTTPS token（Windows 凭据管理器 `github-tk`）仅用于 GitHub API（建仓库/issue/PR/merge），不得写入 remote URL。
 - commit：中文摘要 + Conventional Commits type 前缀 + 结构化正文（为什么/变更/边界/验证），详见 COMMIT_MESSAGES.md。
-- push/merge 按当次用户授权执行；本项目初始化阶段用户已授权首次 push。
+- push/merge 按当次用户授权执行；main 只接受 PR squash 合并且 `verify` 必须成功，禁止 direct push，详见 `docs/BRANCHING.md`。
 - 多 worktree 并行开发：非 main worktree 开工前必须有 `.worktree-task.md`；状态检查用
   `bash scripts/worktree_status.sh`，详见 `docs/WORKTREE_GOVERNANCE.md`。
 

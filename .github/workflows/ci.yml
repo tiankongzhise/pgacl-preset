@@ -5,16 +5,29 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
+
+      - name: PR commit message 检查
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_commit_messages.py --git-range ${{ github.event.pull_request.base.sha }}..HEAD
+
+      - name: AGENTS mutation guard（PR）
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_agents_mutation.py --repo-root . --base-ref ${{ github.event.pull_request.base.sha }}
 
       - name: 静态检查（秘密扫描/gofmt/vet/链接）
         run: bash scripts/check_docs.sh

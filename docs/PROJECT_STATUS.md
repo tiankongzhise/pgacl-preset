@@ -1,16 +1,27 @@
 # PROJECT_STATUS — pgacl-preset
 
 > 本文件是唯一权威的项目易变状态来源。AGENTS.md 不写"当前"状态。
+> 三层时间语义：当前快照只写仓库/人工控制状态；CI、远端 SHA、open PR、branch protection 等外部可变事实只记录查询入口；验证结果作为带日期的历史观察保留。
 
-## 当前阶段
+## 当前快照
 
 | 项 | 值 |
 |---|---|
 | 阶段 | 实现/联调（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | **v0.2.0 已发版**，待成品验收 |
+| 状态 | **v0.2.0 已发版**；CR-0004 测试与构建产物治理已合并；待成品验收 |
 | 下一门 | 成品验收（用户验收 PRD §6 验收标准） |
 
-## 验证快照（仅记本地实测，标注日期；CI/远端状态不写入此表）
+## 外部可变事实索引
+
+| 外部事实 | 权威来源/查询方式 | 何时必须核对 |
+|---|---|---|
+| PR Checks 与 main CI | GitHub Actions / PR Checks | merge 前、merge 后、发版前 |
+| open main PR | GitHub Pulls API 或仓库 PR 列表 | 新建 feature/integration 前 |
+| main branch protection | `go run ./tooling/ghprotect -check` 或 GitHub API | 改保护政策后、怀疑被绕过时 |
+| 远端 main SHA/tags | `git ls-remote origin` | push/merge/release 前 |
+| Release 附件 | GitHub Release/API | 发版验收时 |
+
+## 验证快照（带日期的历史观察；不代表当前 HEAD）
 
 | 日期 | 命令 | 结果 |
 |---|---|---|
@@ -43,6 +54,9 @@
 | 2026-12-05 | CR-0003 合并后 main 验证：`go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/check_docs.sh` / `bash scripts/build.sh` | 全部通过；Windows PE32+ 与 Linux ELF x86-64 产物重建成功 |
 | 2026-12-05 | push 前守卫扫描 | 无 AI 署名；待推送作者均为 notebook <tiankongzhise@163.com> |
 | 2026-12-05 | v0.2.0 CI/release workflow + Release API 核查 | 成功：main CI success；release success；linux tar.gz 5259397B / windows zip 5307535B 附件在库 |
+| 2026-12-05 | CR-0004 真实阿里云 RDS PG 18.6 联调：`go run ./tooling/pgtest` | **61/61 通过**：所有对象均为 `pgacl_smoke_pgtest_*`；最终数据库与角色清单精确回到基线 |
+| 2026-12-05 | CR-0004 本地验证：`go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/check_docs.sh` / `bash scripts/build.sh` | 全部通过；force-add exe 负例按预期失败；dist 只含本次最新双平台构建 |
+| 2026-12-05 | CR-0004 smokeclean 正向验证与直接只读复核 | active 项目清理成功；`.smoke` 删除；`pgacl_smoke_pgtest*` 与旧 `pgacl_aaa*` 对象数均为 0 |
 
 （后续实测结果追加于此）
 
@@ -50,7 +64,7 @@
 
 | # | 事项 | 阻塞? |
 |---|---|---|
-| - | 暂无未决事项；等待用户成品验收 | - |
+| - | 等待用户成品验收 | - |
 
 ## 已完成里程碑
 
@@ -61,3 +75,4 @@
 - 2026-12-05：CR-0002 worktree 并行开发治理合并入 main；任务卡、状态扫描、合并顺序与冲突治理规则生效。
 - 2026-12-05：CR-0003 agent 一次性开通与反馈治理合并入 main；真实 PG 联调 61/61 通过且零影响回到基线。
 - 2026-12-05：v0.2.0 发版完成：main CI 与 release workflow 均 success，双平台附件已核实。
+- 2026-12-05：CR-0004 测试与构建产物治理经 PR #3 squash 合并；smoke 命名、产物生命周期与 smokeclean 生效。
