@@ -145,6 +145,32 @@ var migrations = []string{
 		action TEXT NOT NULL,
 		detail TEXT NOT NULL DEFAULT ''
 	)`,
+	`CREATE TABLE agent_tokens (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		preset_id INTEGER NOT NULL,
+		preset_name TEXT NOT NULL DEFAULT '',
+		token_hash TEXT UNIQUE NOT NULL,
+		project_name TEXT NOT NULL DEFAULT '',
+		note TEXT NOT NULL DEFAULT '',
+		created_by TEXT NOT NULL DEFAULT '',
+		expires_at DATETIME NOT NULL,
+		used_at DATETIME,
+		revoked_at DATETIME,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)`,
+	`CREATE TABLE agent_feedback (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		token_id INTEGER NOT NULL REFERENCES agent_tokens(id),
+		requester TEXT NOT NULL DEFAULT '',
+		missing_capability TEXT NOT NULL,
+		need TEXT NOT NULL,
+		context TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'pending',
+		resolution_reason TEXT NOT NULL DEFAULT '',
+		resolved_by TEXT NOT NULL DEFAULT '',
+		resolved_at DATETIME,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)`,
 }
 
 func Open(path string) (*Store, error) {

@@ -18,14 +18,18 @@ import (
 )
 
 type Server struct {
-	st       *store.Store
-	cipher   *secrets.Cipher
-	sessions *auth.Sessions
-	webDir   string
+	st           *store.Store
+	cipher       *secrets.Cipher
+	sessions     *auth.Sessions
+	webDir       string
+	agentLimiter *failureLimiter
 }
 
 func NewServer(st *store.Store, cipher *secrets.Cipher, webDir string) *Server {
-	return &Server{st: st, cipher: cipher, sessions: auth.NewSessions(), webDir: webDir}
+	return &Server{
+		st: st, cipher: cipher, sessions: auth.NewSessions(), webDir: webDir,
+		agentLimiter: newFailureLimiter(10, time.Minute),
+	}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -34,6 +38,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.withAuth(s.logout))
 	mux.HandleFunc("GET /api/me", s.withAuth(s.me))
 	mux.HandleFunc("POST /api/change-password", s.withAuth(s.changePassword))
+
+	mux.HandleFunc("GET /api/agent/contract", s.agentContract)
+	mux.HandleFunc("POST /api/agent/provision", s.agentProvision)
+	mux.HandleFunc("POST /api/agent/feedback", s.submitAgentFeedback)
+	mux.HandleFunc("GET /api/agent-tokens", s.withAuth(s.listAgentTokens))
+	mux.HandleFunc("POST /api/agent-tokens", s.withAuth(s.createAgentToken))
+	mux.HandleFunc("POST /api/agent-tokens/{id}/revoke", s.withAuth(s.revokeAgentToken))
+	mux.HandleFunc("GET /api/agent-feedback", s.withAuth(s.listAgentFeedback))
+	mux.HandleFunc("PUT /api/agent-feedback/{id}/status", s.withAuth(s.resolveAgentFeedback))
 
 	mux.HandleFunc("GET /api/presets", s.withAuth(s.listPresets))
 	mux.HandleFunc("POST /api/presets", s.withAuth(s.createPreset))

@@ -106,6 +106,7 @@ const routes = [
   { pattern: /^#\/presets$/, render: renderPresets },
   { pattern: /^#\/presets\/(\d+)$/, render: (m) => renderPresetDetail(+m[1]) },
   { pattern: /^#\/projects\/(\d+)$/, render: (m) => renderProject(+m[1]) },
+  { pattern: /^#\/agent$/, render: renderAgent },
   { pattern: /^#\/audit$/, render: renderAudit },
 ];
 
@@ -856,6 +857,213 @@ async function buildGrantsCard(projectID, account, tables, dbName) {
     discard: () => restoreState(savedState),
   };
 }
+
+// ---------- Agent token 与反馈 ----------
+function agentStatusBadge(status) {
+  const cls = {
+    active: 'active', used: 'readonly', expired: 'warn', revoked: 'error',
+    pending: 'warn', valid: 'active', rejected: 'error',
+  }[status] || 'custom';
+  const text = {
+    active: 'active', used: 'used', expired: 'expired', revoked: 'revoked',
+    pending: '待处理', valid: '有效', rejected: '已拒绝',
+  }[status] || status;
+  return el('span', { class: 'badge ' + cls, text });
+}
+
+function textareaInput(value, placeholder, rows) {
+  const t = el('textarea', { rows: rows || 4 });
+  if (value != null) t.value = value;
+  if (placeholder) t.placeholder = placeholder;
+  return t;
+}
+
+async function renderAgent() {
+  showChrome(true);
+  setBreadcrumb([{ text: 'Agent 接入' }]);
+  const app = $('#app');
+  app.innerHTML = '';
+  app.appendChild(el('div', { class: 'card' }, [
+    el('h2', { text: 'Agent 接入' }),
+    el('div', { class: 'section-desc', text: '为受信任的自动化 agent 签发一次性、短时效、绑定预设的 provisioning token；并处理 agent 提交的能力缺口反馈。token 明文只在创建后展示一次。' }),
+  ]));
+
+  const tokenCard = el('div', { class: 'card' });
+  tokenCard.appendChild(el('h2', { text: '一次性 access token' }));
+  tokenCard.appendChild(el('div', { class: 'toolbar' }, [
+    el('button', {
+      class: 'primary', text: '+ 创建 token',
+      onclick: async () => {
+        try { await openAgentTokenCreate(); } catch (e) { toast(e.message, true); }
+      },
+    }),
+    el('button', { text: '刷新', onclick: () => renderAgent() }),
+  ]));
+  const tokenBox = el('div');
+  tokenCard.appendChild(tokenBox);
+  app.appendChild(tokenCard);
+
+  const feedbackCard = el('div', { class: 'card' });
+  feedbackCard.appendChild(el('h2', { text: 'Agent 能力反馈' }));
+  feedbackCard.appendChild(el('div', { class: 'section-desc', text: 'feedback 用于后续功能迭代评估；拒绝时必须填写理由。' }));
+  const feedbackBox = el('div');
+  feedbackCard.appendChild(feedbackBox);
+  app.appendChild(feedbackCard);
+
+  const [tokens, feedback] = await Promise.all([
+    api('GET', '/api/agent-tokens'),
+    api('GET', '/api/agent-feedback'),
+  ]);
+  renderAgentTokenTable(tokenBox, tokens || []);
+  renderAgentFeedbackTable(feedbackBox, feedback || []);
+}
+
+async function openAgentTokenCreate() {
+  const presets = await api('GET', '/api/presets');
+  if (!presets || presets.length === 0) throw new Error('请先创建超管预设');
+  const preset = el('select', {}, presets.map(p => el('option', { value: String(p.id), text: `${p.name} (${p.host}:${p.port})` })));
+  const expires = el('input', { type: 'number', min: '10', max: '120', value: '30' });
+  const project = textInput('', '可选；填写后 token 只能开通该项目名');
+  const note = textInput('', '可选备注，最长 100 字');
+  const body = el('div', {}, [
+    field('绑定预设', preset),
+    field('有效期（分钟，10-120）', expires),
+    field('固定项目名（可选）', project),
+    field('备注（可选）', note),
+    el('div', { class: 'muted', text: '创建后请立即复制明文 token；列表不会保存或展示明文/hash。' }),
+  ]);
+  const created = await openModal('创建 agent token', body, async () => {
+    const minutes = parseInt(expires.value, 10);
+    if (!Number.isInteger(minutes) || minutes < 10 || minutes > 120) throw new Error('有效期必须是 10-120 分钟整数');
+    return api('POST', '/api/agent-tokens', {
+      preset_id: parseInt(preset.value, 10),
+      expires_in_minutes: minutes,
+      project_name: project.value.trim(),
+      note: note.value.trim(),
+    });
+  }, '创建');
+  if (created) {
+    showAgentTokenOnce(created.token);
+    try { await renderAgent(); } catch (e) { toast(e.message, true); }
+  }
+}
+
+function showAgentTokenOnce(token) {
+  const input = el('input', { type: 'text', readonly: '', value: token, class: 'mono' });
+  const body = el('div', {}, [
+    el('div', { class: 'modal-warning', text: '这是 token 明文唯一一次展示。关闭后无法再次查看；请立即复制并通过安全渠道交给 agent。' }),
+    el('div', { style: 'margin-top:12px' }, [field('access token', input)]),
+    el('button', { text: '复制 token', onclick: () => copyText(token) }),
+  ]);
+  input.addEventListener('focus', () => input.select());
+  openModal('token 创建成功', body, async () => true, '我已保存');
+}
+
+function renderAgentTokenTable(box, tokens) {
+  box.innerHTML = '';
+  if (tokens.length === 0) {
+    box.appendChild(el('div', { class: 'empty-tip', text: '还没有 agent token。' }));
+    return;
+  }
+  const table = el('table');
+  table.appendChild(el('thead', {}, [el('tr', {}, [
+    el('th', { text: 'ID' }), el('th', { text: '预设' }), el('th', { text: '项目名限制' }),
+    el('th', { text: '状态' }), el('th', { text: '创建时间' }), el('th', { text: '过期时间' }),
+    el('th', { text: '备注' }), el('th', { text: '操作' }),
+  ])]));
+  const tbody = el('tbody');
+  for (const t of tokens) {
+    const revokeBtn = el('button', {
+      class: 'small danger', text: '吊销',
+      onclick: async () => {
+        if (!confirm(`确认吊销 token #${t.id}？吊销后立即不能 provisioning/feedback。`)) return;
+        try {
+          await api('POST', `/api/agent-tokens/${t.id}/revoke`);
+          toast('token 已吊销');
+          renderAgent();
+        } catch (e) { toast(e.message, true); }
+      },
+    });
+    tbody.appendChild(el('tr', {}, [
+      el('td', { text: String(t.id) }),
+      el('td', { text: t.preset_name || ('#' + t.preset_id) }),
+      el('td', { class: 'mono', text: t.project_name || '（agent 申请时填写）' }),
+      el('td', {}, [agentStatusBadge(t.status)]),
+      el('td', { text: t.created_at }),
+      el('td', { text: t.expires_at }),
+      el('td', { text: t.note || '' }),
+      el('td', {}, t.status === 'active' ? [revokeBtn] : [el('span', { class: 'muted', text: '-' })]),
+    ]));
+  }
+  table.appendChild(tbody);
+  box.appendChild(table);
+}
+
+function renderAgentFeedbackTable(box, feedback) {
+  box.innerHTML = '';
+  if (feedback.length === 0) {
+    box.appendChild(el('div', { class: 'empty-tip', text: '还没有 agent feedback。' }));
+    return;
+  }
+  const table = el('table');
+  table.appendChild(el('thead', {}, [el('tr', {}, [
+    el('th', { text: 'ID' }), el('th', { text: '时间' }), el('th', { text: 'requester' }),
+    el('th', { text: '缺失能力' }), el('th', { text: '需求' }), el('th', { text: 'context' }),
+    el('th', { text: '状态' }), el('th', { text: '处理信息' }), el('th', { text: '操作' }),
+  ])]));
+  const tbody = el('tbody');
+  for (const f of feedback) {
+    const validBtn = el('button', {
+      class: 'small', text: '有效',
+      onclick: async () => {
+        if (!confirm(`确认把 feedback #${f.id} 标记为有效？`)) return;
+        try {
+          await api('PUT', `/api/agent-feedback/${f.id}/status`, { status: 'valid' });
+          toast('已标记为有效');
+          renderAgent();
+        } catch (e) { toast(e.message, true); }
+      },
+    });
+    const rejectBtn = el('button', {
+      class: 'small danger', text: '拒绝',
+      onclick: () => openRejectFeedback(f),
+    });
+    const handled = f.status === 'pending' ? '' :
+      `${f.resolved_by || ''} ${f.resolved_at || ''}${f.rejection_reason ? '：' + f.rejection_reason : ''}`;
+    tbody.appendChild(el('tr', {}, [
+      el('td', { text: String(f.id) }),
+      el('td', { text: f.created_at }),
+      el('td', { text: f.requester || '-' }),
+      el('td', { class: 'mono', text: f.missing_capability }),
+      el('td', { text: f.need }),
+      el('td', { text: f.context || '-' }),
+      el('td', {}, [agentStatusBadge(f.status)]),
+      el('td', { text: handled || '-' }),
+      el('td', {}, f.status === 'pending' ? [validBtn, ' ', rejectBtn] : [el('span', { class: 'muted', text: '-' })]),
+    ]));
+  }
+  table.appendChild(tbody);
+  box.appendChild(table);
+}
+
+async function openRejectFeedback(f) {
+  const reason = textareaInput('', '必填，说明为什么拒绝该能力需求（最长 500 字）', 5);
+  const body = el('div', {}, [
+    el('div', { class: 'section-desc', text: `拒绝 feedback #${f.id}：${f.missing_capability}` }),
+    field('拒绝理由', reason),
+  ]);
+  const done = await openModal('拒绝 agent feedback', body, async () => {
+    const value = reason.value.trim();
+    if (!value) throw new Error('拒绝理由必填');
+    if (value.length > 500) throw new Error('拒绝理由最长 500 字');
+    return api('PUT', `/api/agent-feedback/${f.id}/status`, { status: 'rejected', rejection_reason: value });
+  }, '确认拒绝');
+  if (done) {
+    toast('已拒绝');
+    renderAgent();
+  }
+}
+
 
 // ---------- 顶栏 ----------
 async function boot() {

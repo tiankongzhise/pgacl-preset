@@ -23,7 +23,7 @@
 ### 2.2 登录
 
 - 单用户登录页；bcrypt 校验；成功发 HttpOnly cookie（24h）。
-- 全部 `/api/*`（除 `/api/login`）需鉴权。
+- 管理端 `/api/*`（除 `/api/login` 与公开 agent 契约端点）需管理员 cookie；agent provisioning/feedback 使用一次性 Bearer token。
 
 ### 2.3 预设管理（超管连接组）
 
@@ -31,7 +31,7 @@
 maintenance 库（默认 postgres）、sslmode（disable/prefer/require，默认 prefer）、
 数据库前缀（默认 `pgacl_`）。
 操作：增删改查 + 「测试连接」。
-删除预设的前置条件：其下无 active 项目。
+删除预设的前置条件：其下无 active 项目，且无 active agent token（used/expired/revoked 历史记录不阻断）。
 
 ### 2.4 项目生命周期
 
@@ -53,6 +53,15 @@ maintenance 库（默认 postgres）、sslmode（disable/prefer/require，默认
 - 写权限（INSERT/UPDATE/DELETE 任一）自动连带相关序列 USAGE+SELECT。
 - 操作：重置密码、删除账号（DROP ROLE 前 REVOKE 收尾）。
 
+### 2.6 Agent 一次性开通与能力反馈
+
+- 管理员在 WebUI「Agent」页创建一次性 access token：绑定 preset，有效期 10–120 分钟，可选固定项目名与备注；明文只展示一次，SQLite 只保存 SHA-256 hash。
+- agent 可无需登录查询 `GET /api/agent/contract` 获取机器可读契约；契约只描述调用方式与能力，不泄露 preset、host、项目或 token 状态。
+- agent 按契约调用 `POST /api/agent/provision`：可申请 admin、readonly 和最多 5 个自定义账号；自定义账号只支持未来由项目管理员在 public schema 创建的新表默认权限，不支持既有表授权。
+- token 通过请求校验后第一次 provisioning 即原子消费；即使后续 PG provisioning 失败也不复原。成功响应只返回本次申请账号的用户名/密码和连接信息。
+- agent 可用 active 或已用于 provisioning 但未过期/未吊销的 token 调用 `POST /api/agent/feedback` 提交能力缺口；feedback 不消耗 token。
+- WebUI「Agent」页展示 token 状态并支持吊销 active token；展示 feedback，管理员可标记 `valid` 或 `rejected`，拒绝必须填写最长 500 字理由。
+
 ## 3. 页面清单（前端 hash 路由）
 
 | 路由 | 页面 | 状态要求 |
@@ -61,6 +70,7 @@ maintenance 库（默认 postgres）、sslmode（disable/prefer/require，默认
 | `#/presets` | 预设列表 + 新建/编辑弹窗 | 空态引导；密码字段编辑时留空=不变 |
 | `#/presets/:id` | 预设详情（连接信息+项目列表+新建项目） | 测试连接结果显示 |
 | `#/projects/:id` | 项目详情（账号/表/授权矩阵） | 加载/空/错误态 |
+| `#/agent` | Agent token 与 feedback 管理 | token 明文创建后仅展示一次；rejected 必填理由 |
 
 ## 4. API 概览（详见 ARCHITECTURE §6）
 
@@ -74,6 +84,10 @@ POST /api/projects/{id}/accounts
 DELETE /api/accounts/{id} | POST /api/accounts/{id}/reset-password
 GET/PUT /api/accounts/{id}/grants
 POST /api/change-password
+GET/POST /api/agent-tokens | POST /api/agent-tokens/{id}/revoke
+GET /api/agent/contract
+POST /api/agent/provision | POST /api/agent/feedback
+GET /api/agent-feedback | PUT /api/agent-feedback/{id}/status
 ```
 
 错误统一 `{ "error": "中文描述" }` + 合适 HTTP 状态码。
@@ -113,3 +127,4 @@ schema 的应用不受本工具保护：其表不出现在授权矩阵中，`_ro
 5. PG 实例的 template1/postgres 库、其他既有数据库与角色在整个过程中零变更（联调前后对比核查）。
 6. 删除项目后其库与角色全部消失，其他对象不受影响。
 7. Linux amd64 二进制交叉编译成功（`file` 验证 ELF）。
+8. Agent：公开契约无需登录且不泄露内部状态；token 只存 hash、10–120 分钟边界生效、一次性并发消费；revoke/expire/reuse 错误语义正确；feedback 可落库并可在 WebUI/API 标记 valid/rejected（rejected 必填理由）。

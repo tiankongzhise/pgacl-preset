@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/tiankongzhise/pgacl-preset/internal/pgadmin"
 	"github.com/tiankongzhise/pgacl-preset/internal/store"
@@ -217,6 +218,15 @@ func (s *Server) deletePreset(w http.ResponseWriter, r *http.Request, user strin
 	}
 	if n > 0 {
 		writeErr(w, http.StatusConflict, "该预设下仍有项目，请先删除全部项目")
+		return
+	}
+	activeTokens, err := s.st.CountActiveAgentTokens(id, time.Now().UTC())
+	if err != nil {
+		s.fail(w, err, "统计 agent token 失败")
+		return
+	}
+	if activeTokens > 0 {
+		writeErr(w, http.StatusConflict, "该预设下仍有 active agent token，请先吊销或等待过期")
 		return
 	}
 	if err := s.st.DeletePreset(id); err != nil {

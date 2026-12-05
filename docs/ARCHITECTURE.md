@@ -53,6 +53,22 @@ audit_log(id, at, actor, action, detail)
 - 登录密码 bcrypt 不可逆。
 - 迁移策略：`store.migrations` 有序 SQL 数组 + `schema_migrations(version)` 表，启动时幂等执行。
 
+
+### 3.1 Agent token 与 feedback（CR-0003）
+
+```sql
+agent_tokens(id, preset_id, preset_name, token_hash UNIQUE, project_name, note,
+             created_by, expires_at, used_at, revoked_at, created_at)
+agent_feedback(id, token_id REFERENCES agent_tokens(id), requester,
+               missing_capability, need, context, status,
+               resolution_reason, resolved_by, resolved_at, created_at)
+```
+
+- token 明文形如 `pgacl_at_` + 32 字节随机值 base64url；只保存 SHA-256 hex。明文只在创建响应展示一次。
+- `used_at` 通过单条条件 UPDATE 原子写入，保证同一 token 并发 provisioning 只能成功消费一次。
+- `preset_id` 故意不做硬 FK；创建时快照 `preset_name`，preset 删除由应用层阻止 active token 存在。
+- feedback 状态机：`pending` → `valid` / `rejected`；rejected 必须带 `resolution_reason`（最长 500 字）。
+
 ## 4. PG 授权引擎（核心，正向授权）
 
 ### 4.1 命名与边界
@@ -177,7 +193,7 @@ ACL 实测 `{pg_database_owner=UC/…, <db>_admin=UC/…, <db>_ro=U/…}`——�
 | POST /api/logout, GET /api/me | 会话管理 |
 | POST /api/change-password | {old_password,new_password} |
 | GET/POST /api/presets | 列表不回显密码；POST 创建 |
-| GET/PUT/DELETE /api/presets/{id} | PUT 密码留空=不变；DELETE 要求无 active 项目 |
+| GET/PUT/DELETE /api/presets/{id} | PUT 密码留空=不变；DELETE 要求无 active 项目且无 active agent token |
 | POST /api/presets/{id}/test | 实测连接，返回 PG 版本或错误 |
 | GET/POST /api/presets/{id}/projects | GET 含库存在性标注 |
 | GET/DELETE /api/projects/{id} | 详情含账号（解密密码）/DELETE 幂等 |
@@ -187,8 +203,26 @@ ACL 实测 `{pg_database_owner=UC/…, <db>_admin=UC/…, <db>_ro=U/…}`——�
 | DELETE /api/accounts/{id} | custom 限定；admin/readonly 不可单独删 |
 | POST /api/accounts/{id}/reset-password | ALTER ROLE PASSWORD + 更新库 |
 | GET/PUT /api/accounts/{id}/grants | custom 的矩阵读写 |
+| GET/POST /api/agent-tokens | 管理员 token 列表/创建；创建响应唯一一次含明文 |
+| POST /api/agent-tokens/{id}/revoke | 吊销 active token |
+| GET /api/agent/contract | 公开 machine-readable contract；不泄露内部状态 |
+| POST /api/agent/provision | Bearer token 一次性创建项目；成功返回本次申请账号凭据 |
+| POST /api/agent/feedback | Bearer token 提交能力缺口；active/used 可提交，不消耗 token |
+| GET /api/agent-feedback | 管理员查看 feedback |
+| PUT /api/agent-feedback/{id}/status | 标记 valid/rejected；rejected 必填理由 |
+
+
+### 6.1 Agent provisioning 边界
+
+- 公开端点不使用管理员 cookie；`provision`/`feedback` 使用 `Authorization: Bearer <token>`。
+- token 只授权创建绑定 preset 下的一个新项目；不能查询/修改/删除既有项目，不能管理 preset，不能登录 WebUI。
+- provisioning 先完成请求格式、项目名、access_request、preset 可用性校验，再原子消费 token；消费后 PG 失败也不复原。
+- 项目创建核心与 WebUI 创建复用同一 `createProjectCore`，保持库/角色命名和正向授权序列一致。
+- custom account provisioning 失败时对新项目做尽力清理并记录审计；不谎称成功。
+- 认证失败按 `RemoteAddr` 做每 IP 10 次/分钟内存限流，不信任 `X-Forwarded-For`；日志与审计不记录 token 或密码。
 
 静态：`/` → web/index.html，`/app.js`、`/style.css` 直出。
+
 
 ## 7. 错误处理与日志
 

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/tiankongzhise/pgacl-preset/internal/pgadmin"
@@ -82,84 +81,12 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request, user stri
 		writeErr(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
-	if err := pgadmin.ValidateProjectName(req.Name); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	preset, err := s.st.GetPreset(presetID)
+	core, err := s.createProjectCore(r.Context(), user, presetID, req.Name)
 	if err != nil {
-		s.fail(w, err, "查询预设失败")
+		writeProvisionError(w, err)
 		return
 	}
-	dbName := preset.DBPrefix + req.Name
-	if len(dbName)+6 > 63 { // 预留 _admin 后缀
-		writeErr(w, http.StatusBadRequest, "前缀+项目名过长，角色名将超出 PG 63 字节上限")
-		return
-	}
-	ci, err := s.connInfoOf(preset)
-	if err != nil {
-		s.fail(w, err, "解密连接密码失败")
-		return
-	}
-
-	// 预检查：库名若已存在于服务器（非本工具创建），拒绝接管——CREATE 本身也会失败，这里给出更清晰的中文错误
-	if exists, err := pgadmin.DatabaseExists(r.Context(), ci, preset.DBPrefix, dbName); err == nil && exists {
-		writeErr(w, http.StatusConflict, fmt.Sprintf("数据库 %s 已存在于服务器。若是本工具历史残留请先删除对应项目记录；若是外部数据库，本工具不会接管，请换名", dbName))
-		return
-	}
-
-	adminPass, err := pgadmin.GenPassword()
-	if err != nil {
-		s.fail(w, err, "生成密码失败")
-		return
-	}
-	roPass, err := pgadmin.GenPassword()
-	if err != nil {
-		s.fail(w, err, "生成密码失败")
-		return
-	}
-
-	// 先落项目行（active）；PG 失败则降级 error 留痕，用户可删除重试
-	pid, err := s.st.CreateProject(&store.Project{
-		PresetID: presetID, Name: req.Name, DBName: dbName, Status: "active",
-	})
-	if err != nil {
-		s.fail(w, err, "创建项目记录失败（可能同名项目已存在）")
-		return
-	}
-
-	if err := pgadmin.CreateProject(r.Context(), ci, preset.DBPrefix, dbName, adminPass, roPass); err != nil {
-		s.st.SetProjectStatus(pid, "error")
-		s.st.Audit(user, "create_project_error", dbName)
-		s.fail(w, err, "PG 侧创建失败，已回滚；项目记录标记为 error，可删除后重试")
-		return
-	}
-
-	// 账号落库
-	encAdmin, err := s.cipher.Encrypt(adminPass)
-	if err != nil {
-		s.fail(w, err, "密码加密失败")
-		return
-	}
-	encRO, err := s.cipher.Encrypt(roPass)
-	if err != nil {
-		s.fail(w, err, "密码加密失败")
-		return
-	}
-	if _, err := s.st.CreateAccount(&store.Account{
-		ProjectID: pid, Username: pgadmin.AdminRole(dbName), Kind: "admin", Label: "管理员", PasswordEnc: encAdmin,
-	}); err != nil {
-		s.fail(w, err, "账号记录失败")
-		return
-	}
-	if _, err := s.st.CreateAccount(&store.Account{
-		ProjectID: pid, Username: pgadmin.ReadonlyRole(dbName), Kind: "readonly", Label: "只读", PasswordEnc: encRO,
-	}); err != nil {
-		s.fail(w, err, "账号记录失败")
-		return
-	}
-	s.st.Audit(user, "create_project", dbName)
-	writeJSON(w, http.StatusCreated, map[string]any{"id": pid, "db_name": dbName})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": core.ID, "db_name": core.DBName})
 }
 
 func (s *Server) getProject(w http.ResponseWriter, r *http.Request, user string) {

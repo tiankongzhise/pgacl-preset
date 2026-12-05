@@ -46,7 +46,7 @@ button.danger:hover { background: #fdecea; }
 button.small { padding: 3px 9px; font-size: 12px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 
-input[type=text], input[type=password], input[type=number], select {
+input[type=text], input[type=password], input[type=number], select, textarea {
   padding: 7px 10px; border: 1px solid #ccd; border-radius: 5px;
   font-size: 13px; width: 100%;
 }
@@ -139,3 +139,10 @@ label.field span { display: block; margin-bottom: 4px; color: #555; font-size: 1
 .modal-warning p + p { margin-top: 6px; }
 #topbar a.link { color: #2f6fed; text-decoration: none; font-size: 13px; cursor: pointer; }
 #topbar a.link:hover { text-decoration: underline; }
+
+/* Agent 状态徽标 */
+.badge.used { background: #e6f7ee; color: #1e8e4e; }
+.badge.expired, .badge.pending { background: #fff3e0; color: #d48806; }
+.badge.revoked, .badge.rejected { background: #fdecea; color: #c0392b; }
+.badge.valid { background: #e6f7ee; color: #1e8e4e; }
+textarea { resize: vertical; font-family: inherit; }
