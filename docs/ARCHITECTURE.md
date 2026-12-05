@@ -14,6 +14,9 @@ internal/auth              登录校验（bcrypt）、会话（内存 map + cook
 internal/pgadmin           PG 授权引擎：项目/账号/授权的全部 SQL 操作，含边界校验
 internal/api               HTTP handlers + JSON + 鉴权中间件 + 静态文件
 web/                       index.html / app.js / style.css（不进二进制）
+tooling/pgtest             真实 PG 联调驱动（不进产品）
+tooling/smokeclean         smoke 账本检查与 PG 清理工具（不进产品）
+tooling/ghsetup            GitHub API 辅助工具（不进产品）
 tooling/wincredread        开发期一次性工具：读 Windows 凭据管理器（不进产品）
 ```
 

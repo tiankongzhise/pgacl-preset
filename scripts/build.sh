@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+rm -rf dist
 mkdir -p dist
-rm -rf dist/web
 cp -r web dist/web
 
 echo "== windows amd64 =="

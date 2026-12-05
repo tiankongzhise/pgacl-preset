@@ -26,6 +26,7 @@
 
 ## 5. 秘密卫生
 
-- `.gitignore`：`*.pem`、`*.db`、`*.db-*`、`dist/`、`admin_initial_password.txt`、`tooling/wincredread/wincredread.exe`。
-- push 前跑 `bash scripts/check_docs.sh`（含秘密扫描）。
+- `.gitignore` 必须覆盖：`*.pem`、`*.db`、`*.db-*`、`admin_initial_password.txt`、`dist/`、`.smoke/`、`*.exe`、`*.test`、`tooling/bin/`。
+- 构建/运行产物生命周期与 smoke 真实 PG 清理顺序见 `docs/ARTIFACT_GOVERNANCE.md`；产物即使被 `git add -f` 强制加入，也必须被检查脚本拒绝。
+- push 前跑 `bash scripts/check_docs.sh`（含秘密扫描与产物入库检查）。
 - 任何真实主机密码/token 只存在于：Windows 凭据管理器、部署目录运行时文件。文档中只允许写非秘密事实（如 RDS 主机名）。

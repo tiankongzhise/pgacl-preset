@@ -19,6 +19,9 @@
 | 静态检查 | `go vet ./...` |
 | 文档链接/秘密扫描 | `bash scripts/check_docs.sh` |
 | worktree 并行状态 | `bash scripts/worktree_status.sh` |
+| 真实 PG 联调 | 先启动服务，再 `go run ./tooling/pgtest` |
+| smoke 账本检查 | `go run ./tooling/smokeclean -dir .smoke` |
+| smoke PG 清理并删除沙箱 | `go run ./tooling/smokeclean -dir .smoke -clean -remove-dir` |
 
 ## 3. 运行布局
 
@@ -41,10 +44,14 @@
 - 变更聚焦当前任务；不夹带无关重构。
 - 多 worktree 并行开发必须先建 `.worktree-task.md`，并用 `bash scripts/worktree_status.sh` 检查；
   任务卡格式、热点文件与冲突治理见 `docs/WORKTREE_GOVERNANCE.md`。
+- 测试/工具/构建产物生命周期见 `docs/ARTIFACT_GOVERNANCE.md`：开发工具优先 `go run`，
+  不在仓库根目录长期保留 exe；`dist/` 只保留最新构建；`.smoke/` 必须先清 PG 账本再删除。
 
 ## 5. 联调约束（红线重述）
 
 真实 PG 联调只允许通过本工具的 API/二进制操作，且只触及其创建的带前缀对象。
+smoke/integration 的 preset 必须使用 `db_prefix=pgacl_smoke_`；`pgtest` 固定项目名
+`pgtest_demo1` / `pgtest_agentdemo`，使真实数据库与角色均含 `pgacl_smoke_pgtest` 标识。
 禁止用超管手工执行任何 DDL/DCL 修改实例上其他对象。验证「零影响」方法：
 联调前后各查一次 `pg_database`/`pg_roles` 清单对比，差异必须恰好等于本工具创建/删除的对象。
 
@@ -55,6 +62,9 @@ cmd/pgacl-preset/   main
 internal/           config keymgr secrets store auth pgadmin api
 web/                前端三件
 scripts/            build.sh check_docs.sh worktree_status.sh
+tooling/pgtest      真实 PG 联调驱动（windows only，不进产品路径）
+tooling/smokeclean  smoke 账本检查/PG 清理工具（不进产品路径）
+tooling/ghsetup     GitHub API 辅助工具（windows only，不进产品路径）
 tooling/wincredread 开发期凭据读取工具（windows only，不进产品路径）
 docs/               治理与文档
 dist/               构建产物（gitignore）

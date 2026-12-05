@@ -61,6 +61,14 @@ type creds struct {
 	password string
 }
 
+const (
+	smokeDBPrefix    = "pgacl_smoke_"
+	demoProjectName  = "pgtest_demo1"
+	agentProjectName = "pgtest_agentdemo"
+	smokeDemoDBName  = smokeDBPrefix + demoProjectName
+	smokeAgentDBName = smokeDBPrefix + agentProjectName
+)
+
 // discoverCreds 按用户澄清的规则读取凭据：
 // 主机=aliyun-pgsql.username，密码=同凭据 blob（Windows 凭据管理器以 UTF-16LE 存储），
 // PG 用户名=postgres。失败时退回组合探测。
@@ -360,12 +368,12 @@ func main() {
 		fmt.Println("致命：", err)
 		os.Exit(1)
 	}
-	presetName := "pgtest-aliyun"
+	presetName := "pgtest-smoke-aliyun"
 	// 幂等：尝试创建，若重名则找到既有
 	var presetID int64
 	res, err := api.call("POST", "/api/presets", map[string]any{
 		"name": presetName, "host": cr.host, "port": 5432, "superuser": cr.user,
-		"password": cr.password, "maintenance_db": "postgres", "sslmode": "prefer", "db_prefix": "pgacl_",
+		"password": cr.password, "maintenance_db": "postgres", "sslmode": "prefer", "db_prefix": smokeDBPrefix,
 	})
 	if err != nil {
 		fmt.Println("致命：创建预设请求失败:", err)
@@ -425,10 +433,10 @@ func main() {
 	}
 
 	// 4. 创建项目
-	fmt.Println("[4] 创建项目 demo1")
+	fmt.Println("[4] 创建项目 " + demoProjectName)
 	// 幂等：若已有 active 项目则先删除
 	cleanupProject(api, presetID, cr)
-	res, err = api.call("POST", fmt.Sprintf("/api/presets/%d/projects", presetID), map[string]string{"name": "demo1"})
+	res, err = api.call("POST", fmt.Sprintf("/api/presets/%d/projects", presetID), map[string]string{"name": demoProjectName})
 	if err != nil || res.StatusCode != 201 {
 		fail("I3 创建项目", fmt.Sprintf("err=%v status=%d body=%s", err, res.StatusCode, res.errString()))
 		fmt.Println("致命：项目创建失败")
@@ -442,7 +450,7 @@ func main() {
 	projectID := created.ID
 	pass("I3 创建项目", "db="+created.DBName)
 
-	if !check("I3 库名带前缀", created.DBName == "pgacl_demo1", created.DBName) {
+	if !check("I3 库名带前缀", created.DBName == smokeDemoDBName, created.DBName) {
 	}
 
 	// 项目详情取账号
@@ -478,7 +486,7 @@ func main() {
 
 	// 5. admin 能力：建表插数
 	fmt.Println("[5] I4 admin 建表插数")
-	adminDB, err := openPG(cr, adminAcc.Username, adminAcc.Password, "pgacl_demo1")
+	adminDB, err := openPG(cr, adminAcc.Username, adminAcc.Password, smokeDemoDBName)
 	if err != nil {
 		fail("I4 admin 连接", err.Error())
 	} else {
@@ -491,7 +499,7 @@ func main() {
 
 	// 6. readonly 能力与隔离
 	fmt.Println("[6] I5/I6 readonly 能力与正向隔离")
-	roDB, err := openPG(cr, roAcc.Username, roAcc.Password, "pgacl_demo1")
+	roDB, err := openPG(cr, roAcc.Username, roAcc.Password, smokeDemoDBName)
 	if err != nil {
 		fail("I5 ro 连接项目库", err.Error())
 	} else {
@@ -533,7 +541,7 @@ func main() {
 
 	// 7. public schema 收口核查
 	fmt.Println("[7] I7 public 体系收口")
-	projAsSu, err := openPG(cr, cr.user, cr.password, "pgacl_demo1")
+	projAsSu, err := openPG(cr, cr.user, cr.password, smokeDemoDBName)
 	if err != nil {
 		fail("I7 超管连项目库", err.Error())
 	} else {
@@ -597,7 +605,7 @@ func main() {
 			pass("I9b 保存授权矩阵", "")
 		}
 
-		u1DB, err := openPG(cr, acc.Username, acc.Password, "pgacl_demo1")
+		u1DB, err := openPG(cr, acc.Username, acc.Password, smokeDemoDBName)
 		if err != nil {
 			fail("I9c u1 连接", err.Error())
 		} else {
@@ -659,7 +667,7 @@ func main() {
 	check("I14a 不存在项目 404", res.StatusCode == 404, fmt.Sprintf("status=%d", res.StatusCode))
 	res, _ = api.call("POST", fmt.Sprintf("/api/presets/%d/projects", presetID), map[string]string{"name": "Evil-Name"})
 	check("I14b 非法项目名拒绝", res.StatusCode == 400, fmt.Sprintf("status=%d", res.StatusCode))
-	res, _ = api.call("POST", fmt.Sprintf("/api/presets/%d/projects", presetID), map[string]string{"name": "demo1"})
+	res, _ = api.call("POST", fmt.Sprintf("/api/presets/%d/projects", presetID), map[string]string{"name": demoProjectName})
 	check("I14c 重名项目拒绝", res.StatusCode != 201, fmt.Sprintf("status=%d", res.StatusCode))
 
 	// 13.5. agent 一次性 provisioning、自定义默认权限、feedback 与 token 状态
@@ -697,7 +705,7 @@ func main() {
 
 	if agentToken != "" {
 		provisionPayload := map[string]any{
-			"project_name": "agentdemo",
+			"project_name": agentProjectName,
 			"requester":    "pgtest",
 			"reason":       "integration validation",
 			"access_request": map[string]any{
@@ -716,7 +724,7 @@ func main() {
 			json.Unmarshal(res.Body, &prov)
 			agentProjectID = prov.ProjectID
 			agentDBName = prov.DBName
-			check("I17c agent provisioning 成功", prov.ProjectID > 0 && prov.DBName == "pgacl_agentdemo" &&
+			check("I17c agent provisioning 成功", prov.ProjectID > 0 && prov.DBName == smokeAgentDBName &&
 				prov.Host == cr.host && prov.Port == 5432, prov.DBName)
 
 			var agentAdmin, agentCustom *provisionAccount
@@ -738,7 +746,7 @@ func main() {
 				fmt.Sprintf("accounts=%d", len(prov.Accounts)))
 
 			var roExists bool
-			err = maint.QueryRow(`SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='pgacl_agentdemo_ro')`).Scan(&roExists)
+			err = maint.QueryRow(`SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$1)`, agentDBName+"_ro").Scan(&roExists)
 			check("I17e WebUI 管理用 readonly 角色仍创建", err == nil && roExists, errStr(err))
 
 			if agentAdmin != nil && agentCustom != nil {
