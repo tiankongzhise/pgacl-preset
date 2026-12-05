@@ -18,6 +18,7 @@
 | 一键构建双平台 | `bash scripts/build.sh`（产物在 `dist/`，含拷贝好的 `web/`） |
 | 静态检查 | `go vet ./...` |
 | 文档链接/秘密扫描 | `bash scripts/check_docs.sh` |
+| worktree 并行状态 | `bash scripts/worktree_status.sh` |
 
 ## 3. 运行布局
 
@@ -38,6 +39,8 @@
 - 前端：无构建链，2 空格缩进，中文界面文案，fetch 封装在 `app.js` 顶部。
 - 任何 PG SQL 拼接：标识符 `pq.QuoteIdentifier`、字面值 `pq.QuoteLiteral`，禁止 fmt.Sprintf 直插。
 - 变更聚焦当前任务；不夹带无关重构。
+- 多 worktree 并行开发必须先建 `.worktree-task.md`，并用 `bash scripts/worktree_status.sh` 检查；
+  任务卡格式、热点文件与冲突治理见 `docs/WORKTREE_GOVERNANCE.md`。
 
 ## 5. 联调约束（红线重述）
 
@@ -51,7 +54,7 @@
 cmd/pgacl-preset/   main
 internal/           config keymgr secrets store auth pgadmin api
 web/                前端三件
-scripts/            build.sh check_docs.sh
+scripts/            build.sh check_docs.sh worktree_status.sh
 tooling/wincredread 开发期凭据读取工具（windows only，不进产品路径）
 docs/               治理与文档
 dist/               构建产物（gitignore）

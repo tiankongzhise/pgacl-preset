@@ -14,6 +14,9 @@ dist/
 # 开发期工具产物
 tooling/wincredread/wincredread
 
+# worktree 并行开发本地任务卡
+/.worktree-task.md
+
 # 系统/编辑器
 .DS_Store
 Thumbs.db

@@ -49,7 +49,7 @@
 
 | 文件 | 内容 | 何时读/写 |
 |---|---|---|
-| `docs/PROJECT_STATUS.md` | 当前阶段、验证快照、批准状态、未决事项 | 每次会话开始先读；状态变化即写 |
+| `docs/PROJECT_STATUS.md` | 当前阶段、验证快照、批准状态、未决事项 | 每次会话开始先读；main 集成侧在合并/验收后写 |
 | `docs/PROJECT_DISCOVERY.md` | 项目事实、证据、技术判断 | 查发现依据；新证据时写 |
 | `docs/PRD.md` | 需求、流程、页面/接口、验收标准 | 涉及需求判断必读；实质变更走 CR |
 | `docs/ARCHITECTURE.md` | 模块边界、数据模型、PG 授权实现细节 | 改后端/授权逻辑前必读 |
@@ -57,6 +57,7 @@
 | `docs/TEST_PLAN.md` | 测试用例与验收清单 | 验收/补测试时 |
 | `docs/DECISIONS.md` | 决策与批准证据（D-xxxx 编号） | 决策依据查询；每个决策写入 |
 | `docs/GIT_GOVERNANCE.md` | 分支/远端/身份/push 授权边界 | git 操作前 |
+| `docs/WORKTREE_GOVERNANCE.md` | 多 worktree 任务卡、合并顺序、冲突治理 | 并行开发/建 worktree/解决冲突前必读 |
 | `docs/COMMIT_MESSAGES.md` | commit 规范（中文、结构化正文） | 提交前 |
 | `docs/changes/CR-*.md` | 已批准基线的实质变更 | 每实质变更一件 |
 
@@ -76,11 +77,14 @@
   HTTPS token（Windows 凭据管理器 `github-tk`）仅用于 GitHub API（建仓库/issue/PR/merge），不得写入 remote URL。
 - commit：中文摘要 + Conventional Commits type 前缀 + 结构化正文（为什么/变更/边界/验证），详见 COMMIT_MESSAGES.md。
 - push/merge 按当次用户授权执行；本项目初始化阶段用户已授权首次 push。
+- 多 worktree 并行开发：非 main worktree 开工前必须有 `.worktree-task.md`；状态检查用
+  `bash scripts/worktree_status.sh`，详见 `docs/WORKTREE_GOVERNANCE.md`。
 
 ## 验证原则
 
 - 真实命令见 DEVELOPMENT.md；未运行不宣称通过。
-- 验证快照写 PROJECT_STATUS 并标注日期；CI/远端状态以仓库外事实来源为准。
+- 验证快照写 PROJECT_STATUS 并标注日期；并行开发时功能分支先写 `.worktree-task.md`，
+  由 main 集成侧合并/验收后统一写 PROJECT_STATUS；CI/远端状态以仓库外事实来源为准。
 - PG 联调验证只允许通过本工具自身 API/二进制操作其创建的资源。
 
 ## 变更控制
