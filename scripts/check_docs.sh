@@ -22,6 +22,14 @@ else
   echo "ok"
 fi
 
+echo "== 构建/运行产物不得入库 =="
+if git ls-files 2>/dev/null | grep -E '(^|/)(dist|\.smoke)(/|$)|\.(exe|test)$'; then
+  echo "!! 构建/运行产物被跟踪（即使 force-add 也不允许）"
+  fail=1
+else
+  echo "ok"
+fi
+
 echo "== markdown 本地链接检查 =="
 check_links() {
   local file="$1"

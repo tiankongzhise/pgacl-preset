@@ -14,6 +14,7 @@
 ## 2. 真实联调（手工脚本化，阿里云 RDS，全部经本工具 API）
 
 前置：创建预设（凭据取自 Windows 凭据管理器，不经对话明文）→ 测试连接成功。
+真实 PG smoke/integration 的 preset 必须使用 `db_prefix=pgacl_smoke_`；`pgtest` 项目名固定带 `pgtest` 标识。
 联调前后各快照一次 `SELECT datname FROM pg_database` 与 `SELECT rolname FROM pg_roles`，
 对比差异必须恰好等于本工具创建/删除的对象。
 
@@ -21,7 +22,7 @@
 |---|---|---|
 | I1 | 启动初始化 | pem/db 生成；控制台打印初始密码；web 可打开登录页 |
 | I2 | 登录 | 错误密码 401；正确进入；logout 后 401 |
-| I3 | 建项目 demo1 | DB `pgacl_demo1` 存在；`pgacl_demo1_admin`/`_ro` 角色存在 |
+| I3 | 建项目 pgtest_demo1 | DB `pgacl_smoke_pgtest_demo1` 存在；`pgacl_smoke_pgtest_demo1_admin`/`_ro` 角色存在 |
 | I4 | admin 能力 | 用 admin 连上 CREATE TABLE t1 并插入行成功 |
 | I5 | readonly 能力 | ro 可读 t1；写 t1 报错；建表报错 |
 | I6 | 正向隔离 | ro/admin 连 postgres 库被拒（无 CONNECT）；`psql` 以 ro 连本库成功 |
@@ -35,7 +36,7 @@
 | I14 | 边界负例 | API 尝试操作非本工具对象（构造请求）→ 拒绝 |
 | I15 | 未保存授权提示 | 勾选/取消任一权限后立即显示「修改尚未保存，并不会生效」；恢复原勾选提示消失；保存成功后提示消失 |
 | I16 | 未保存切换确认 | dirty 状态切换账号标签页弹窗；「留在当前标签」不切换且保留编辑态；「丢弃并切换」后返回原账号时恢复服务端已保存状态 |
-| I17 | agent provisioning | WebUI 创建 token 明文仅显示一次；agent 按 contract 申请 admin/custom 成功；库/角色与 WebUI 创建一致；token 变 used，重复使用 410 |
+| I17 | agent provisioning | WebUI 创建 token 明文仅显示一次；agent 按 contract 申请 `pgtest_agentdemo` 的 admin/custom 成功；库/角色与 WebUI 创建一致且带 `pgacl_smoke_` 前缀；token 变 used，重复使用 410 |
 | I18 | agent custom 默认权限 | custom account 的 default_grants 对之后由 `<db>_admin` 创建的新表生效；既有表不被授权 |
 | I19 | agent feedback | token 可提交 feedback；WebUI 可见；valid 标记成功；rejected 无理由被拒、有理由成功且处理人/时间/理由可见 |
 | I20 | token revoke/expire | revoke 后 provisioning 403、feedback 403；过期后 410；删除有 active token 的 preset 返回 409 |

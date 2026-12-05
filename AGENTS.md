@@ -58,6 +58,7 @@
 | `docs/DECISIONS.md` | 决策与批准证据（D-xxxx 编号） | 决策依据查询；每个决策写入 |
 | `docs/GIT_GOVERNANCE.md` | 分支/远端/身份/push 授权边界 | git 操作前 |
 | `docs/WORKTREE_GOVERNANCE.md` | 多 worktree 任务卡、合并顺序、冲突治理 | 并行开发/建 worktree/解决冲突前必读 |
+| `docs/ARTIFACT_GOVERNANCE.md` | 测试/工具/构建产物生命周期、smoke 命名与清理 | 构建、smoke、真实 PG 联调、清理产物前必读 |
 | `docs/COMMIT_MESSAGES.md` | commit 规范（中文、结构化正文） | 提交前 |
 | `docs/changes/CR-*.md` | 已批准基线的实质变更 | 每实质变更一件 |
 
