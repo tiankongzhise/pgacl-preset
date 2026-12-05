@@ -85,7 +85,11 @@ echo "== 文档权威/状态/生命周期/Git/版本治理 =="
 if ! "$PY" scripts/check_doc_authority.py; then fail=1; fi
 if ! "$PY" scripts/check_project_status.py --require-sections; then fail=1; fi
 if ! "$PY" scripts/check_doc_lifecycle.py; then fail=1; fi
-if ! "$PY" scripts/check_git_policy.py --require-local-identity; then fail=1; fi
+if [ "${CI:-}" = "true" ]; then
+  echo "CI ephemeral checkout：跳过本机 git remote/identity policy；本地 prepush 仍强制执行"
+else
+  if ! "$PY" scripts/check_git_policy.py --require-local-identity; then fail=1; fi
+fi
 if ! "$PY" scripts/check_version.py; then fail=1; fi
 
 echo "== Go 格式与静态检查 =="

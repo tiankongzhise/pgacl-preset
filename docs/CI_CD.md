@@ -22,6 +22,8 @@ PR 合并必须通过 check context：`verify`。
 
 CI 不覆盖项必须靠本地或人工验收补：真实 PostgreSQL 联调、浏览器交互细节、Windows 原生运行、真实 release 附件验收。
 
+GitHub Actions 使用临时 HTTPS checkout 且不配置仓库本地身份；因此 `check_git_policy.py` 的本机 remote/identity 检查只在开发者机器和 prepush 中执行，不作为 ephemeral CI checkout 检查。CI 仍执行秘密扫描、产物入库检查、commit message、AGENTS mutation、文档/版本治理与 Go/前端检查。
+
 ## 3. PR/push 分工
 
 - push 到功能分支本身不是合并许可。
