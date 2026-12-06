@@ -3,6 +3,8 @@ package pgadmin
 import (
 	"strings"
 	"testing"
+
+	"github.com/lib/pq"
 )
 
 func TestValidateProjectName(t *testing.T) {
@@ -65,6 +67,37 @@ func TestRoleNaming(t *testing.T) {
 	}
 	if got := CustomRole("pgacl_demo", "etl"); got != "pgacl_demo_etl" {
 		t.Fatal(got)
+	}
+}
+
+func TestDSNSSLRootCert(t *testing.T) {
+	base := ConnInfo{Host: "h", Port: 5432, User: "u", Password: "p", MaintenanceDB: "postgres", SSLMode: "verify-full"}
+	withCA := base
+	withCA.SSLRootCert = "/opt/pgacl-preset/aliyun root.crt"
+	dsn := withCA.dsn("postgres")
+	if !strings.Contains(dsn, "sslrootcert='/opt/pgacl-preset/aliyun root.crt'") {
+		t.Fatalf("DSN 未包含 quote 后 sslrootcert: %q", dsn)
+	}
+	if strings.Contains(base.dsn("postgres"), "sslrootcert=") {
+		t.Fatal("空 SSLRootCert 不应生成 sslrootcert 参数")
+	}
+	caPath := "C:\\certs\\it's ca.pem"
+	quoted := ConnInfo{SSLMode: "verify-full", SSLRootCert: caPath}.dsn("postgres")
+	cfg, err := pq.NewConfig(quoted)
+	if err != nil {
+		t.Fatalf("含 Windows 路径/引号的 DSN 解析失败: %v; dsn=%q", err, quoted)
+	}
+	if cfg.SSLRootCert != caPath {
+		t.Fatalf("sslrootcert 解析不一致: got %q want %q", cfg.SSLRootCert, caPath)
+	}
+
+	password := "back\\slash'quote"
+	cfg, err = pq.NewConfig(ConnInfo{User: "u", Password: password, SSLMode: "require"}.dsn("postgres"))
+	if err != nil {
+		t.Fatalf("含反斜杠/引号密码的 DSN 解析失败: %v", err)
+	}
+	if cfg.Password != password {
+		t.Fatalf("password 解析不一致: got %q want %q", cfg.Password, password)
 	}
 }
 

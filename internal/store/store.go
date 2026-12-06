@@ -38,6 +38,7 @@ type Preset struct {
 	PasswordEnc   string
 	MaintenanceDB string
 	SSLMode       string
+	SSLRootCert   string
 	DBPrefix      string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -171,6 +172,7 @@ var migrations = []string{
 		resolved_at DATETIME,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	)`,
+	`ALTER TABLE presets ADD COLUMN sslrootcert TEXT NOT NULL DEFAULT ''`,
 }
 
 func Open(path string) (*Store, error) {
@@ -256,9 +258,9 @@ func (s *Store) HasAnyUser() (bool, error) {
 // ---- presets ----
 
 func (s *Store) CreatePreset(p *Preset) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO presets(name,host,port,superuser,password_enc,maintenance_db,sslmode,db_prefix)
-		VALUES(?,?,?,?,?,?,?,?)`,
-		p.Name, p.Host, p.Port, p.Superuser, p.PasswordEnc, p.MaintenanceDB, p.SSLMode, p.DBPrefix)
+	res, err := s.db.Exec(`INSERT INTO presets(name,host,port,superuser,password_enc,maintenance_db,sslmode,sslrootcert,db_prefix)
+		VALUES(?,?,?,?,?,?,?,?,?)`,
+		p.Name, p.Host, p.Port, p.Superuser, p.PasswordEnc, p.MaintenanceDB, p.SSLMode, p.SSLRootCert, p.DBPrefix)
 	if err != nil {
 		return 0, err
 	}
@@ -268,11 +270,11 @@ func (s *Store) CreatePreset(p *Preset) (int64, error) {
 func scanPreset(row interface{ Scan(...any) error }) (*Preset, error) {
 	p := &Preset{}
 	err := row.Scan(&p.ID, &p.Name, &p.Host, &p.Port, &p.Superuser, &p.PasswordEnc,
-		&p.MaintenanceDB, &p.SSLMode, &p.DBPrefix, &p.CreatedAt, &p.UpdatedAt)
+		&p.MaintenanceDB, &p.SSLMode, &p.SSLRootCert, &p.DBPrefix, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
 
-const presetCols = `id,name,host,port,superuser,password_enc,maintenance_db,sslmode,db_prefix,created_at,updated_at`
+const presetCols = `id,name,host,port,superuser,password_enc,maintenance_db,sslmode,sslrootcert,db_prefix,created_at,updated_at`
 
 func (s *Store) GetPreset(id int64) (*Preset, error) {
 	p, err := scanPreset(s.db.QueryRow(`SELECT `+presetCols+` FROM presets WHERE id=?`, id))
@@ -304,11 +306,11 @@ func (s *Store) UpdatePreset(p *Preset, keepPassword bool) error {
 	var res sql.Result
 	var err error
 	if keepPassword {
-		res, err = s.db.Exec(`UPDATE presets SET name=?,host=?,port=?,superuser=?,maintenance_db=?,sslmode=?,db_prefix=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
-			p.Name, p.Host, p.Port, p.Superuser, p.MaintenanceDB, p.SSLMode, p.DBPrefix, p.ID)
+		res, err = s.db.Exec(`UPDATE presets SET name=?,host=?,port=?,superuser=?,maintenance_db=?,sslmode=?,sslrootcert=?,db_prefix=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+			p.Name, p.Host, p.Port, p.Superuser, p.MaintenanceDB, p.SSLMode, p.SSLRootCert, p.DBPrefix, p.ID)
 	} else {
-		res, err = s.db.Exec(`UPDATE presets SET name=?,host=?,port=?,superuser=?,password_enc=?,maintenance_db=?,sslmode=?,db_prefix=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
-			p.Name, p.Host, p.Port, p.Superuser, p.PasswordEnc, p.MaintenanceDB, p.SSLMode, p.DBPrefix, p.ID)
+		res, err = s.db.Exec(`UPDATE presets SET name=?,host=?,port=?,superuser=?,password_enc=?,maintenance_db=?,sslmode=?,sslrootcert=?,db_prefix=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+			p.Name, p.Host, p.Port, p.Superuser, p.PasswordEnc, p.MaintenanceDB, p.SSLMode, p.SSLRootCert, p.DBPrefix, p.ID)
 	}
 	if err != nil {
 		return err

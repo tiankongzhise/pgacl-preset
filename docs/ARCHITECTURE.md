@@ -41,7 +41,7 @@ tooling/wincredread        开发期一次性工具：读 Windows 凭据管理�
 users(id, username UNIQUE, password_hash, created_at)
 presets(id, name UNIQUE, host, port, superuser, password_enc,
         maintenance_db DEFAULT 'postgres', sslmode DEFAULT 'prefer',
-        db_prefix DEFAULT 'pgacl_', created_at, updated_at)
+        sslrootcert DEFAULT '', db_prefix DEFAULT 'pgacl_', created_at, updated_at)
 projects(id, preset_id FK, name, db_name, status,   -- status: active/deleted/error
          created_at, updated_at, UNIQUE(preset_id, db_name))
 accounts(id, project_id FK, username, kind,          -- kind: admin/readonly/custom
@@ -197,7 +197,7 @@ ACL 实测 `{pg_database_owner=UC/…, <db>_admin=UC/…, <db>_ro=U/…}`——�
 | POST /api/logout, GET /api/me | 会话管理 |
 | POST /api/change-password | {old_password,new_password} |
 | GET/POST /api/presets | 列表不回显密码；POST 创建 |
-| GET/PUT/DELETE /api/presets/{id} | PUT 密码留空=不变；DELETE 要求无 active 项目且无 active agent token |
+| GET/PUT/DELETE /api/presets/{id} | PUT 密码留空=不变；`sslrootcert` 可回显（CA 公钥路径，不是密码）；DELETE 要求无 active 项目且无 active agent token |
 | POST /api/presets/{id}/test | 实测连接，返回 PG 版本或错误 |
 | GET/POST /api/presets/{id}/projects | GET 含库存在性标注 |
 | GET/DELETE /api/projects/{id} | 详情含账号（解密密码）/DELETE 幂等 |

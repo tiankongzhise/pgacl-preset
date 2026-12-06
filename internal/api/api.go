@@ -203,6 +203,7 @@ func (s *Server) connInfoOf(p *store.Preset) (pgadmin.ConnInfo, error) {
 		Password:      pw,
 		MaintenanceDB: p.MaintenanceDB,
 		SSLMode:       p.SSLMode,
+		SSLRootCert:   p.SSLRootCert,
 	}, nil
 }
 

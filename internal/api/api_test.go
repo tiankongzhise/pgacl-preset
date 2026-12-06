@@ -2,9 +2,11 @@ package api
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -172,5 +174,106 @@ func TestPresetCRUDNoPasswordLeak(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("非法 sslmode 应 400，实际 %d", res.StatusCode)
+	}
+}
+
+func TestPresetSSLRootCertRoundTripAndValidation(t *testing.T) {
+	srv, _ := setup(t)
+	c := client(t)
+	res, _ := c.Post(srv.URL+"/api/login", "application/json",
+		strings.NewReader(`{"username":"admin","password":"testpass123"}`))
+	res.Body.Close()
+
+	doJSON := func(method, url string, payload map[string]any) *http.Response {
+		t.Helper()
+		b, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequest(method, url, strings.NewReader(string(b)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		res, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+
+	path1 := "C:\\certs\\aliyun root.crt"
+	payload := map[string]any{
+		"name": "sslca", "host": "127.0.0.1", "port": 5432, "superuser": "postgres",
+		"password": "secretpw", "maintenance_db": "postgres", "sslmode": "verify-full",
+		"sslrootcert": path1, "db_prefix": "pgacl_",
+	}
+	res = doJSON(http.MethodPost, srv.URL+"/api/presets", payload)
+	var created map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&created); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("创建应 201，实际 %d", res.StatusCode)
+	}
+	if created["sslrootcert"] != path1 {
+		t.Fatalf("创建响应 sslrootcert 异常: %#v", created["sslrootcert"])
+	}
+	if _, ok := created["password"]; ok {
+		t.Fatal("创建响应泄露 password 字段")
+	}
+	id := int(created["id"].(float64))
+
+	path2 := "/opt/pgacl-preset/aliyun-rds-ca.pem"
+	payload["password"] = ""
+	payload["sslrootcert"] = path2
+	res = doJSON(http.MethodPut, srv.URL+"/api/presets/"+strconv.Itoa(id), payload)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("更新应 200，实际 %d", res.StatusCode)
+	}
+
+	res, err := c.Get(srv.URL + "/api/presets/" + strconv.Itoa(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got["sslrootcert"] != path2 {
+		t.Fatalf("回读 sslrootcert 异常: %#v", got["sslrootcert"])
+	}
+
+	payload["sslrootcert"] = ""
+	res = doJSON(http.MethodPut, srv.URL+"/api/presets/"+strconv.Itoa(id), payload)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("清空更新应 200，实际 %d", res.StatusCode)
+	}
+	res, err = c.Get(srv.URL + "/api/presets/" + strconv.Itoa(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = map[string]any{}
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got["sslrootcert"] != "" {
+		t.Fatalf("清空后回读 sslrootcert 异常: %#v", got["sslrootcert"])
+	}
+
+	for _, bad := range []string{"bad\npath", strings.Repeat("x", 513)} {
+		payload["name"] = "badca"
+		payload["password"] = "secretpw"
+		payload["sslrootcert"] = bad
+		res = doJSON(http.MethodPost, srv.URL+"/api/presets", payload)
+		res.Body.Close()
+		if res.StatusCode != http.StatusBadRequest {
+			t.Fatalf("非法 sslrootcert 应 400，实际 %d", res.StatusCode)
+		}
 	}
 }

@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -31,11 +33,66 @@ func TestMigrationIdempotent(t *testing.T) {
 	s2.Close()
 }
 
+func TestSSLRootCertMigrationFromPreviousSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	sslRootCertMigration := -1
+	for i, migration := range migrations {
+		if strings.Contains(migration, "sslrootcert") {
+			sslRootCertMigration = i
+		}
+	}
+	if sslRootCertMigration < 0 {
+		t.Fatal("未找到 sslrootcert migration")
+	}
+	for i, migration := range migrations[:sslRootCertMigration] {
+		if _, err := db.Exec(migration); err != nil {
+			t.Fatalf("构造旧 schema migration %d 失败: %v", i, err)
+		}
+		if _, err := db.Exec(`INSERT INTO schema_migrations(version) VALUES(?)`, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("旧 schema 自动迁移失败: %v", err)
+	}
+	defer s.Close()
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('presets') WHERE name='sslrootcert'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("sslrootcert 列未迁移出来，count=%d", n)
+	}
+	id, err := s.CreatePreset(&Preset{Name: "old", Host: "h", Port: 5432, Superuser: "u", PasswordEnc: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.GetPreset(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.SSLRootCert != "" {
+		t.Fatalf("旧数据 sslrootcert 默认应为空，实际 %q", p.SSLRootCert)
+	}
+}
+
 func TestPresetCRUD(t *testing.T) {
 	s := openTemp(t)
 	id, err := s.CreatePreset(&Preset{
 		Name: "测试", Host: "h", Port: 5432, Superuser: "postgres",
-		PasswordEnc: "v1:x", MaintenanceDB: "postgres", SSLMode: "prefer", DBPrefix: "pgacl_",
+		PasswordEnc: "v1:x", MaintenanceDB: "postgres", SSLMode: "prefer", SSLRootCert: "/opt/pgacl-preset/aliyun-rds-ca.pem", DBPrefix: "pgacl_",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +101,7 @@ func TestPresetCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Name != "测试" || p.Port != 5432 || p.DBPrefix != "pgacl_" {
+	if p.Name != "测试" || p.Port != 5432 || p.SSLRootCert != "/opt/pgacl-preset/aliyun-rds-ca.pem" || p.DBPrefix != "pgacl_" {
 		t.Fatalf("回读不一致: %+v", p)
 	}
 	// 重名拒绝
@@ -53,11 +110,12 @@ func TestPresetCRUD(t *testing.T) {
 	}
 	// 保持密码更新
 	p.Host = "newhost"
+	p.SSLRootCert = "C:\\certs\\aliyun root.crt"
 	if err := s.UpdatePreset(p, true); err != nil {
 		t.Fatal(err)
 	}
 	np, _ := s.GetPreset(id)
-	if np.Host != "newhost" || np.PasswordEnc != "v1:x" {
+	if np.Host != "newhost" || np.PasswordEnc != "v1:x" || np.SSLRootCert != "C:\\certs\\aliyun root.crt" {
 		t.Fatalf("keepPassword 更新异常: %+v", np)
 	}
 	// 改密码更新

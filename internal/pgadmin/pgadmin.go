@@ -40,13 +40,26 @@ type ConnInfo struct {
 	Password      string
 	MaintenanceDB string
 	SSLMode       string
+	SSLRootCert   string
+}
+
+var connInfoEscaper = strings.NewReplacer(`'`, `\'`, `\`, `\\`)
+
+// quoteConnInfoValue 按 PostgreSQL keyword=value 连接串语法转义值。
+// 它不是 SQL 字面值转义；这里不能用 pq.QuoteLiteral（反斜杠会生成 PostgreSQL E-prefix literal 形式）。
+func quoteConnInfoValue(v string) string {
+	return "'" + connInfoEscaper.Replace(v) + "'"
 }
 
 func (c ConnInfo) dsn(dbname string) string {
 	// 注意：该 DSN 含密码，仅供 sql.Open 使用，永不入日志。
-	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s connect_timeout=10",
-		pq.QuoteLiteral(c.Host), c.Port, pq.QuoteLiteral(c.User), pq.QuoteLiteral(c.Password),
-		pq.QuoteLiteral(dbname), pq.QuoteLiteral(c.SSLMode))
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s connect_timeout=10",
+		quoteConnInfoValue(c.Host), c.Port, quoteConnInfoValue(c.User), quoteConnInfoValue(c.Password),
+		quoteConnInfoValue(dbname), quoteConnInfoValue(c.SSLMode))
+	if c.SSLRootCert != "" {
+		dsn += " sslrootcert=" + quoteConnInfoValue(c.SSLRootCert)
+	}
+	return dsn
 }
 
 // connect 打开到指定库的连接并 ping。调用方负责 Close。

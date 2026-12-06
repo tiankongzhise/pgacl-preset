@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/tiankongzhise/pgacl-preset/internal/pgadmin"
 	"github.com/tiankongzhise/pgacl-preset/internal/store"
@@ -18,11 +19,15 @@ type presetOut struct {
 	Superuser     string `json:"superuser"`
 	MaintenanceDB string `json:"maintenance_db"`
 	SSLMode       string `json:"sslmode"`
+	SSLRootCert   string `json:"sslrootcert"`
 	DBPrefix      string `json:"db_prefix"`
 }
 
 func toPresetOut(p *store.Preset) presetOut {
-	return presetOut{p.ID, p.Name, p.Host, p.Port, p.Superuser, p.MaintenanceDB, p.SSLMode, p.DBPrefix}
+	return presetOut{
+		ID: p.ID, Name: p.Name, Host: p.Host, Port: p.Port, Superuser: p.Superuser,
+		MaintenanceDB: p.MaintenanceDB, SSLMode: p.SSLMode, SSLRootCert: p.SSLRootCert, DBPrefix: p.DBPrefix,
+	}
 }
 
 var validSSLModes = map[string]bool{"disable": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true}
@@ -35,12 +40,14 @@ type presetReq struct {
 	Password      string `json:"password"`
 	MaintenanceDB string `json:"maintenance_db"`
 	SSLMode       string `json:"sslmode"`
+	SSLRootCert   string `json:"sslrootcert"`
 	DBPrefix      string `json:"db_prefix"`
 }
 
 func (r *presetReq) normalize() {
 	r.Name = strings.TrimSpace(r.Name)
 	r.Host = strings.TrimSpace(r.Host)
+	r.SSLRootCert = strings.TrimSpace(r.SSLRootCert)
 	if r.Port == 0 {
 		r.Port = 5432
 	}
@@ -70,6 +77,14 @@ func (r *presetReq) validate() string {
 	}
 	if !validSSLModes[r.SSLMode] {
 		return "sslmode 仅支持 disable/prefer/require/verify-ca/verify-full"
+	}
+	if len(r.SSLRootCert) > 512 {
+		return "CA 根证书路径不能超过 512 字节"
+	}
+	for _, ch := range r.SSLRootCert {
+		if unicode.IsControl(ch) {
+			return "CA 根证书路径不能包含控制字符"
+		}
 	}
 	if err := pgadmin.ValidatePrefix(r.DBPrefix); err != nil {
 		return err.Error()
@@ -112,7 +127,7 @@ func (s *Server) createPreset(w http.ResponseWriter, r *http.Request, user strin
 	}
 	id, err := s.st.CreatePreset(&store.Preset{
 		Name: req.Name, Host: req.Host, Port: req.Port, Superuser: req.Superuser,
-		PasswordEnc: enc, MaintenanceDB: req.MaintenanceDB, SSLMode: req.SSLMode, DBPrefix: req.DBPrefix,
+		PasswordEnc: enc, MaintenanceDB: req.MaintenanceDB, SSLMode: req.SSLMode, SSLRootCert: req.SSLRootCert, DBPrefix: req.DBPrefix,
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
@@ -180,7 +195,7 @@ func (s *Server) updatePreset(w http.ResponseWriter, r *http.Request, user strin
 	}
 	p := &store.Preset{
 		ID: id, Name: req.Name, Host: req.Host, Port: req.Port, Superuser: req.Superuser,
-		MaintenanceDB: req.MaintenanceDB, SSLMode: req.SSLMode, DBPrefix: req.DBPrefix,
+		MaintenanceDB: req.MaintenanceDB, SSLMode: req.SSLMode, SSLRootCert: req.SSLRootCert, DBPrefix: req.DBPrefix,
 	}
 	keep := req.Password == ""
 	if !keep {
