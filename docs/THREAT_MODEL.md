@@ -32,7 +32,7 @@
 | 误删非本工具 PG 对象 | SQLite 登记 + 预设前缀 + pgadmin 边界校验 |
 | agent token 被暴力猜测/复用 | 高熵 token、hash 存储、10-120 分钟有效期、一次性 provisioning、吊销、限流、审计 |
 | Web/API 泄漏内部连接信息 | 公开 contract 不泄露 preset/host/密码；provisioning 成功只返回申请账号 |
-| CA 根证书被替换 | CA 文件 root 拥有、只读；preset 路径仅管理员 API/UI 可改；agent contract 不暴露服务器本地路径 |
+| CA 根证书被替换 | 上传 PEM 须经 X.509 解析、1 MiB 限制且服务端随机命名写入受管 ca/（默认 0700/0600，运行用户独占）；手动路径禁止指向受管目录；preset 路径仅管理员 API/UI 可改；审计记录上传/清除但不记录 PEM 内容；agent contract 不暴露服务器本地路径 |
 | GitHub token 写入 remote/日志 | SSH-first remote；token 只允许 API 内存使用，不入仓不打印 |
 | 测试对象误当生产数据 | smoke 对象强制 `pgacl_smoke_pgtest` 标识；账本先清理再删沙箱 |
 

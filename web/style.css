@@ -46,7 +46,7 @@ button.danger:hover { background: #fdecea; }
 button.small { padding: 3px 9px; font-size: 12px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 
-input[type=text], input[type=password], input[type=number], select, textarea {
+input[type=text], input[type=password], input[type=number], input[type=file], select, textarea {
   padding: 7px 10px; border: 1px solid #ccd; border-radius: 5px;
   font-size: 13px; width: 100%;
 }

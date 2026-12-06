@@ -32,6 +32,7 @@ tooling/wincredread        开发期一次性工具：读 Windows 凭据管理�
 | `PGACL_ADDR` | `:8080` | 监听地址 |
 | `PGACL_DB_PATH` | `<exe目录>/pgacl.db` | SQLite 路径 |
 | `PGACL_WEB_DIR` | `<exe目录>/web`，缺则 `./web` | 前端目录 |
+| `PGACL_CA_DIR` | `<exe目录>/ca`（启动时归一化为绝对路径） | WebUI 上传 CA PEM 的受管目录；服务端随机命名、原子落盘，禁止手工放入/改写 |
 | `PGACL_ADMIN_USER` | `admin` | 管理员用户名（仅首次建号用） |
 | `PGACL_ADMIN_PASSWORD` | — | 设置则启动时创建/重置管理员密码 |
 
@@ -197,7 +198,7 @@ ACL 实测 `{pg_database_owner=UC/…, <db>_admin=UC/…, <db>_ro=U/…}`——�
 | POST /api/logout, GET /api/me | 会话管理 |
 | POST /api/change-password | {old_password,new_password} |
 | GET/POST /api/presets | 列表不回显密码；POST 创建 |
-| GET/PUT/DELETE /api/presets/{id} | PUT 密码留空=不变；`sslrootcert` 可回显（CA 公钥路径，不是密码）；DELETE 要求无 active 项目且无 active agent token |
+| GET/PUT/DELETE /api/presets/{id} | PUT 密码留空=不变；`sslrootcert` 可回显（CA 公钥路径，不是密码）；创建/更新可附带只写 `sslrootcert_pem`（≤1 MiB，服务端 PEM/X.509 校验后写入受管 ca/ 并自动设置路径，响应不回显内容）；清空路径/替换上传/DELETE 会清理对应受管文件；DELETE 要求无 active 项目且无 active agent token |
 | POST /api/presets/{id}/test | 实测连接，返回 PG 版本或错误 |
 | GET/POST /api/presets/{id}/projects | GET 含库存在性标注 |
 | GET/DELETE /api/projects/{id} | 详情含账号（解密密码）/DELETE 幂等 |
@@ -237,5 +238,5 @@ ACL 实测 `{pg_database_owner=UC/…, <db>_admin=UC/…, <db>_ro=U/…}`——�
 ## 8. 部署
 
 - Windows 测试：`pgacl-preset.exe` + `web/` + 运行时生成 `pgacl.pem`/`pgacl.db` 同目录。
-- Linux 生产：同名布局；建议 systemd unit + 反向代理 TLS。备份=`pgacl.db` + `pgacl.pem` 两件。
+- Linux 生产：同名布局；建议 systemd unit + 反向代理 TLS。秘密备份=`pgacl.db` + `pgacl.pem` 两件；WebUI 上传的 CA 在 `<exe目录>/ca`，非秘密，可重传或随目录一并备份以减少恢复步骤。
 - 升级：替换二进制即可，schema 迁移启动时自动幂等执行。

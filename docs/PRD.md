@@ -29,7 +29,7 @@
 
 字段：名称、host、port（默认 5432）、超管用户名、密码（加密存储，保存后不回显）、
 maintenance 库（默认 postgres）、sslmode（disable/prefer/require/verify-ca/verify-full，默认 prefer）、
-CA 根证书路径（可选，供 pgacl 服务器到 PG 的管理连接在 verify-ca/verify-full 时验证服务器证书）、
+CA 根证书（可选，供 pgacl 服务器到 PG 的管理连接在 verify-ca/verify-full 时验证服务器证书；WebUI 可直接选择 PEM 文件随预设一步上传，服务端校验后保存到受管 `ca/` 目录并自动配置路径；高级场景仍可手工填写服务器绝对路径）、
 数据库前缀（默认 `pgacl_`）。
 操作：增删改查 + 「测试连接」。
 删除预设的前置条件：其下无 active 项目，且无 active agent token（used/expired/revoked 历史记录不阻断）。
@@ -128,4 +128,5 @@ schema 的应用不受本工具保护：其表不出现在授权矩阵中，`_ro
 5. PG 实例的 template1/postgres 库、其他既有数据库与角色在整个过程中零变更（联调前后对比核查）。
 6. 删除项目后其库与角色全部消失，其他对象不受影响。
 7. Linux amd64 二进制交叉编译成功（`file` 验证 ELF）。
-8. Agent：公开契约无需登录且不泄露内部状态；token 只存 hash、10–120 分钟边界生效、一次性并发消费；revoke/expire/reuse 错误语义正确；feedback 可落库并可在 WebUI/API 标记 valid/rejected（rejected 必填理由）。
+8. 预设表单可一步上传合法 CA PEM；非法 PEM/私钥/坏 X.509/超大文件被拒绝；替换、清空或删除预设时旧受管 CA 文件按生命周期清理，受管目录外手动文件不受影响。
+9. Agent：公开契约无需登录且不泄露内部状态；token 只存 hash、10–120 分钟边界生效、一次性并发消费；revoke/expire/reuse 错误语义正确；feedback 可落库并可在 WebUI/API 标记 valid/rejected（rejected 必填理由）。

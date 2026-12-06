@@ -77,7 +77,7 @@ func run() error {
 	}
 
 	// 4. HTTP
-	srv := api.NewServer(st, cipher, cfg.WebDir)
+	srv := api.NewServer(st, cipher, cfg.WebDir, cfg.CADir)
 	slog.Info("启动 HTTP 服务", "addr", cfg.Addr, "web_dir", cfg.WebDir, "db", cfg.DBPath)
 	return http.ListenAndServe(cfg.Addr, srv.Handler())
 }

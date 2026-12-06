@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tiankongzhise/pgacl-preset/internal/auth"
@@ -22,12 +24,17 @@ type Server struct {
 	cipher       *secrets.Cipher
 	sessions     *auth.Sessions
 	webDir       string
+	caDir        string
+	caMu         sync.Mutex
 	agentLimiter *failureLimiter
 }
 
-func NewServer(st *store.Store, cipher *secrets.Cipher, webDir string) *Server {
+func NewServer(st *store.Store, cipher *secrets.Cipher, webDir, caDir string) *Server {
+	if abs, err := filepath.Abs(caDir); err == nil {
+		caDir = abs
+	}
 	return &Server{
-		st: st, cipher: cipher, sessions: auth.NewSessions(), webDir: webDir,
+		st: st, cipher: cipher, sessions: auth.NewSessions(), webDir: webDir, caDir: caDir,
 		agentLimiter: newFailureLimiter(10, time.Minute),
 	}
 }

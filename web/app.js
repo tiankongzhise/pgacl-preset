@@ -227,13 +227,21 @@ function openPresetModal(p) {
   const mdb = textInput(isEdit ? p.maintenance_db : 'postgres', 'postgres');
   const ssl = el('select', {}, ['prefer', 'require', 'disable', 'verify-ca', 'verify-full'].map(v =>
     el('option', { value: v, text: v, ...(isEdit && p.sslmode === v ? { selected: '' } : {}) })));
-  const sslrootcert = textInput(isEdit ? (p.sslrootcert || '') : '', '可选：/opt/pgacl-preset/aliyun-rds-ca.pem');
+  const sslrootcert = textInput(isEdit ? (p.sslrootcert || '') : '', '高级选项：/opt/pgacl-preset/aliyun-rds-ca.pem');
+  const caFile = el('input', { type: 'file', accept: '.pem,.crt,.cer,application/x-x509-ca-cert' });
+  const caFileTip = el('div', { class: 'muted', text: '可直接选择 CA PEM 文件；保存时自动上传并由服务端保存到受管 ca/ 目录。' });
+  caFile.addEventListener('change', () => {
+    caFileTip.textContent = caFile.files && caFile.files[0]
+      ? '已选择：' + caFile.files[0].name + '（保存时上传；优先于下方手动路径）'
+      : '可直接选择 CA PEM 文件；保存时自动上传并由服务端保存到受管 ca/ 目录。';
+  });
   const prefix = textInput(isEdit ? p.db_prefix : 'pgacl_', 'pgacl_');
   body.append(
     field('名称', name), field('主机', host), field('端口', port),
     field('超管用户名', su), field('超管密码', pw), field('维护库', mdb),
-    field('SSL 模式', ssl), field('CA 根证书路径', sslrootcert), field('数据库前缀', prefix),
-    el('div', { class: 'muted', text: 'CA 根证书路径用于 verify-ca/verify-full；建议填写 pgacl 服务器上的绝对路径，清空保存则移除显式路径并使用驱动默认 root.crt/PGSSLROOTCERT 行为。前缀用于识别本工具创建的数据库与角色；存在项目后不可修改。' }),
+    field('SSL 模式', ssl), field('上传 CA PEM', el('div', {}, [caFile, caFileTip])),
+    field('CA 根证书路径（高级）', sslrootcert), field('数据库前缀', prefix),
+    el('div', { class: 'muted', text: '上传 PEM 后服务端会校验证书格式、生成受管路径并自动填写 sslrootcert；替换上传或清空路径保存会清理旧受管文件。手动路径仅用于高级场景，不能指向受管 ca/ 目录。前缀用于识别本工具创建的数据库与角色；存在项目后不可修改。' }),
   );
   openModal(isEdit ? '编辑预设' : '新建预设', body, async () => {
     const payload = {
@@ -242,6 +250,11 @@ function openPresetModal(p) {
       maintenance_db: mdb.value.trim() || 'postgres',
       sslmode: ssl.value, sslrootcert: sslrootcert.value.trim(), db_prefix: prefix.value.trim() || 'pgacl_',
     };
+    const pemFile = caFile.files && caFile.files[0];
+    if (pemFile) {
+      if (pemFile.size > 1024 * 1024) throw new Error('CA PEM 不能超过 1 MiB');
+      payload.sslrootcert_pem = await pemFile.text();
+    }
     if (isEdit) {
       await api('PUT', '/api/presets/' + p.id, payload);
       toast('预设已更新');

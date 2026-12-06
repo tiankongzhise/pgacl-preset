@@ -1,5 +1,6 @@
 # 运行时秘密与数据
 *.pem
+/ca/
 *.db
 *.db-journal
 *.db-wal
