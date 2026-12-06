@@ -77,17 +77,15 @@ server {
 
 ## 5. PostgreSQL SSL CA（可选）
 
-如果使用 `verify-ca`/`verify-full` 连接云 PostgreSQL，把云厂商 CA PEM 放到 pgacl 服务器，例如：
+如果使用 `verify-ca`/`verify-full` 连接云 PostgreSQL，推荐直接在 WebUI 预设表单选择「上传 CA PEM」并保存。服务端会校验 PEM/X.509 格式，把文件随机命名保存到受管目录（默认 `/opt/pgacl-preset/ca`，可用 `PGACL_CA_DIR` 覆盖），并自动配置该预设的 `sslrootcert`。
 
-```bash
-install -m 0644 -o root -g root aliyun-rds-ca.pem /opt/pgacl-preset/aliyun-rds-ca.pem
-```
+受管 `ca/` 目录由服务运行用户独占读写；不要手工放置、编辑或删除其中文件。替换上传、清空路径或删除预设时，服务端会清理对应受管文件。高级场景仍可手工把 CA 放在受管目录之外（例如 `/opt/pgacl-preset/aliyun-rds-ca.pem`）并在「CA 根证书路径（高级）」填写绝对路径。
 
-然后在 WebUI 预设的「CA 根证书路径」填写该绝对路径（示例 `/opt/pgacl-preset/aliyun-rds-ca.pem`）。CA 是公钥证书不是密码，但不应允许运行用户以外的账号随意改写。该文件不属于 `pgacl.db`/`pgacl.pem` 的秘密备份；恢复或迁移后按云厂商证书重新放置即可。
+CA 是公钥证书不是密码，但其完整性影响服务器身份验证。该文件不属于 `pgacl.db`/`pgacl.pem` 的秘密备份；恢复或迁移后可重新上传。若希望减少恢复步骤，可额外备份 `ca/` 目录，但它不是解密秘密。
 
 ## 6. 备份与恢复
 
-**备份 = 两个文件，缺一不可**：`pgacl.db`（全部业务数据）+ `pgacl.pem`（解密钥匙）。
+**秘密备份 = 两个文件，缺一不可**：`pgacl.db`（全部业务数据）+ `pgacl.pem`（解密钥匙）。受管 CA 目录 `ca/` 不是秘密备份的必需部分，可按需一并备份；丢失后重新上传云厂商 CA 即可。
 
 ```bash
 # 备份（运行中可直接拷贝，SQLite 单写入者短时间一致；严谨做法先 systemctl stop）
@@ -115,6 +113,7 @@ db/pem 不受影响；schema 自动迁移（`store` 启动时执行幂等 DDL）
 | `PGACL_KEY_PATH` | `<exe目录>/pgacl.pem` | 密钥位置；缺失自动生成并尝试写入用户级环境变量 |
 | `PGACL_DB_PATH` | `<exe目录>/pgacl.db` | SQLite 路径 |
 | `PGACL_WEB_DIR` | `<exe目录>/web` | 前端目录 |
+| `PGACL_CA_DIR` | `<exe目录>/ca` | WebUI 上传 CA PEM 的受管目录；服务自动创建，禁止手工管理其中文件 |
 | `PGACL_ADMIN_USER` | `admin` | 管理员用户名 |
 | `PGACL_ADMIN_PASSWORD` | — | 设置则**每次启动重置**管理员密码（排障用，平时勿设） |
 | `PGACL_LOG_PATH` | `<exe目录>/pgacl.log` | 运行日志文件路径 |

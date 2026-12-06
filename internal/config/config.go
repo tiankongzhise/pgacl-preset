@@ -10,6 +10,7 @@ type Config struct {
 	Addr          string // 监听地址
 	DBPath        string // SQLite 路径
 	WebDir        string // 前端目录
+	CADir         string // 受管 CA 文件目录
 	KeyPath       string // PEM 密钥路径（可能尚不存在，由 keymgr 处理）
 	KeyFromEnv    bool   // PGACL_KEY_PATH 是否显式设置
 	AdminUser     string
@@ -40,6 +41,13 @@ func Load() Config {
 	if dbPath == "" {
 		dbPath = filepath.Join(exeDir, "pgacl.db")
 	}
+	caDir := os.Getenv("PGACL_CA_DIR")
+	if caDir == "" {
+		caDir = filepath.Join(exeDir, "ca")
+	}
+	if abs, err := filepath.Abs(caDir); err == nil {
+		caDir = abs
+	}
 	webDir := os.Getenv("PGACL_WEB_DIR")
 	if webDir == "" {
 		candidate := filepath.Join(exeDir, "web")
@@ -61,6 +69,7 @@ func Load() Config {
 		Addr:          addr,
 		DBPath:        dbPath,
 		WebDir:        webDir,
+		CADir:         caDir,
 		KeyPath:       keyPath,
 		KeyFromEnv:    keyFromEnv,
 		AdminUser:     adminUser,

@@ -33,15 +33,16 @@ func toPresetOut(p *store.Preset) presetOut {
 var validSSLModes = map[string]bool{"disable": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true}
 
 type presetReq struct {
-	Name          string `json:"name"`
-	Host          string `json:"host"`
-	Port          int    `json:"port"`
-	Superuser     string `json:"superuser"`
-	Password      string `json:"password"`
-	MaintenanceDB string `json:"maintenance_db"`
-	SSLMode       string `json:"sslmode"`
-	SSLRootCert   string `json:"sslrootcert"`
-	DBPrefix      string `json:"db_prefix"`
+	Name           string  `json:"name"`
+	Host           string  `json:"host"`
+	Port           int     `json:"port"`
+	Superuser      string  `json:"superuser"`
+	Password       string  `json:"password"`
+	MaintenanceDB  string  `json:"maintenance_db"`
+	SSLMode        string  `json:"sslmode"`
+	SSLRootCert    string  `json:"sslrootcert"`
+	SSLRootCertPEM *string `json:"sslrootcert_pem,omitempty"`
+	DBPrefix       string  `json:"db_prefix"`
 }
 
 func (r *presetReq) normalize() {
@@ -78,12 +79,14 @@ func (r *presetReq) validate() string {
 	if !validSSLModes[r.SSLMode] {
 		return "sslmode 仅支持 disable/prefer/require/verify-ca/verify-full"
 	}
-	if len(r.SSLRootCert) > 512 {
-		return "CA 根证书路径不能超过 512 字节"
-	}
-	for _, ch := range r.SSLRootCert {
-		if unicode.IsControl(ch) {
-			return "CA 根证书路径不能包含控制字符"
+	if r.SSLRootCertPEM == nil {
+		if len(r.SSLRootCert) > 512 {
+			return "CA 根证书路径不能超过 512 字节"
+		}
+		for _, ch := range r.SSLRootCert {
+			if unicode.IsControl(ch) {
+				return "CA 根证书路径不能包含控制字符"
+			}
 		}
 	}
 	if err := pgadmin.ValidatePrefix(r.DBPrefix); err != nil {
@@ -106,6 +109,7 @@ func (s *Server) listPresets(w http.ResponseWriter, r *http.Request, user string
 }
 
 func (s *Server) createPreset(w http.ResponseWriter, r *http.Request, user string) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2*maxCAPEMBytes+64*1024)
 	var req presetReq
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "请求格式错误")
@@ -120,8 +124,34 @@ func (s *Server) createPreset(w http.ResponseWriter, r *http.Request, user strin
 		writeErr(w, http.StatusBadRequest, "密码必填")
 		return
 	}
+	managedPath := ""
+	if req.SSLRootCertPEM != nil {
+		pemText := normalizeCAPEM(*req.SSLRootCertPEM)
+		if err := validateCAPEM(pemText); err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		var err error
+		managedPath, err = writeManagedCA(s.caDir, pemText)
+		if err != nil {
+			s.fail(w, err, "保存 CA 文件失败")
+			return
+		}
+		if len(managedPath) > 512 {
+			removeManagedCA(s.caDir, managedPath)
+			writeErr(w, http.StatusBadRequest, "受管 CA 路径超过 512 字节，请检查 PGACL_CA_DIR")
+			return
+		}
+		req.SSLRootCert = managedPath
+	} else if managedCAPath(s.caDir, req.SSLRootCert) {
+		writeErr(w, http.StatusBadRequest, "手动 CA 路径不能位于受管 CA 目录内")
+		return
+	}
 	enc, err := s.cipher.Encrypt(req.Password)
 	if err != nil {
+		if managedPath != "" {
+			removeManagedCA(s.caDir, managedPath)
+		}
 		s.fail(w, err, "密码加密失败")
 		return
 	}
@@ -130,6 +160,9 @@ func (s *Server) createPreset(w http.ResponseWriter, r *http.Request, user strin
 		PasswordEnc: enc, MaintenanceDB: req.MaintenanceDB, SSLMode: req.SSLMode, SSLRootCert: req.SSLRootCert, DBPrefix: req.DBPrefix,
 	})
 	if err != nil {
+		if managedPath != "" {
+			removeManagedCA(s.caDir, managedPath)
+		}
 		if strings.Contains(err.Error(), "UNIQUE") {
 			writeErr(w, http.StatusConflict, "同名预设已存在")
 			return
@@ -138,6 +171,9 @@ func (s *Server) createPreset(w http.ResponseWriter, r *http.Request, user strin
 		return
 	}
 	s.st.Audit(user, "create_preset", req.Name)
+	if managedPath != "" {
+		s.st.Audit(user, "upload_preset_ca", req.Name)
+	}
 	p, err := s.st.GetPreset(id)
 	if err != nil {
 		s.fail(w, err, "读取预设失败")
@@ -161,6 +197,9 @@ func (s *Server) getPreset(w http.ResponseWriter, r *http.Request, user string) 
 }
 
 func (s *Server) updatePreset(w http.ResponseWriter, r *http.Request, user string) {
+	s.caMu.Lock()
+	defer s.caMu.Unlock()
+	r.Body = http.MaxBytesReader(w, r.Body, 2*maxCAPEMBytes+64*1024)
 	id, err := pathID(r)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "id 非法")
@@ -193,6 +232,29 @@ func (s *Server) updatePreset(w http.ResponseWriter, r *http.Request, user strin
 			return
 		}
 	}
+	managedPath := ""
+	if req.SSLRootCertPEM != nil {
+		pemText := normalizeCAPEM(*req.SSLRootCertPEM)
+		if err := validateCAPEM(pemText); err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		var err error
+		managedPath, err = writeManagedCA(s.caDir, pemText)
+		if err != nil {
+			s.fail(w, err, "保存 CA 文件失败")
+			return
+		}
+		if len(managedPath) > 512 {
+			removeManagedCA(s.caDir, managedPath)
+			writeErr(w, http.StatusBadRequest, "受管 CA 路径超过 512 字节，请检查 PGACL_CA_DIR")
+			return
+		}
+		req.SSLRootCert = managedPath
+	} else if managedCAPath(s.caDir, req.SSLRootCert) && !samePath(req.SSLRootCert, old.SSLRootCert) {
+		writeErr(w, http.StatusBadRequest, "手动 CA 路径不能位于受管 CA 目录内")
+		return
+	}
 	p := &store.Preset{
 		ID: id, Name: req.Name, Host: req.Host, Port: req.Port, Superuser: req.Superuser,
 		MaintenanceDB: req.MaintenanceDB, SSLMode: req.SSLMode, SSLRootCert: req.SSLRootCert, DBPrefix: req.DBPrefix,
@@ -201,21 +263,39 @@ func (s *Server) updatePreset(w http.ResponseWriter, r *http.Request, user strin
 	if !keep {
 		enc, err := s.cipher.Encrypt(req.Password)
 		if err != nil {
+			if managedPath != "" {
+				removeManagedCA(s.caDir, managedPath)
+			}
 			s.fail(w, err, "密码加密失败")
 			return
 		}
 		p.PasswordEnc = enc
 	}
 	if err := s.st.UpdatePreset(p, keep); err != nil {
+		if managedPath != "" {
+			removeManagedCA(s.caDir, managedPath)
+		}
 		s.fail(w, err, "更新预设失败")
 		return
 	}
+	oldManaged := managedCAPath(s.caDir, old.SSLRootCert)
+	oldRemoved := oldManaged && !samePath(old.SSLRootCert, req.SSLRootCert)
+	if oldRemoved {
+		removeManagedCA(s.caDir, old.SSLRootCert)
+	}
 	s.st.Audit(user, "update_preset", req.Name)
+	if managedPath != "" {
+		s.st.Audit(user, "upload_preset_ca", req.Name)
+	} else if oldRemoved {
+		s.st.Audit(user, "clear_preset_ca", req.Name)
+	}
 	np, _ := s.st.GetPreset(id)
 	writeJSON(w, http.StatusOK, toPresetOut(np))
 }
 
 func (s *Server) deletePreset(w http.ResponseWriter, r *http.Request, user string) {
+	s.caMu.Lock()
+	defer s.caMu.Unlock()
 	id, err := pathID(r)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "id 非法")
@@ -247,6 +327,9 @@ func (s *Server) deletePreset(w http.ResponseWriter, r *http.Request, user strin
 	if err := s.st.DeletePreset(id); err != nil {
 		s.fail(w, err, "删除预设失败")
 		return
+	}
+	if managedCAPath(s.caDir, p.SSLRootCert) {
+		removeManagedCA(s.caDir, p.SSLRootCert)
 	}
 	s.st.Audit(user, "delete_preset", p.Name)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
