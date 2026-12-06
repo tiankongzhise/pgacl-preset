@@ -8,8 +8,8 @@
 | 项 | 值 |
 |---|---|
 | 阶段 | 生产发布/部署（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | **v0.3.0 已发版**；CR-0006 预设级 CA 根证书路径已随 v0.3.0 可用于生产部署；待生产部署与上线复核 |
-| 下一门 | 生产部署与上线复核 |
+| 状态 | **v0.3.0 已发版**；CR-0007 WebUI CA PEM 上传已合入 main（尚未发版）；待下一功能版发版决策、生产部署与上线复核 |
+| 下一门 | 下一功能版发版授权 / 生产部署与上线复核 |
 
 ## 外部可变事实索引
 
@@ -65,6 +65,7 @@
 | 2026-12-06 | v0.3.0 release prep 本地验证：`python scripts/check_version.py --require-release` / `bash scripts/check_docs.sh` / `go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；Windows PE32+ 与 Linux ELF x86-64 产物生成成功 |
 | 2026-12-06 | v0.3.0 PR #10 与 main CI | PR #10 `verify` success；squash merge commit 5761c9e；main CI `verify` success |
 | 2026-12-06 | v0.3.0 release workflow + Release API/下载复核 | 成功：annotated tag v0.3.0 解引用到 5761c9e；linux tar.gz 5261799B sha256 `6bd34d7c32718f449166229d93964c2762bf14b3678ee9e0c55f31543e97570e`；windows zip 5309925B sha256 `c2e577988e6e82b07b86e25b8534964424c0ff82896f15f582eb4ed42297cddd`；Linux 包含静态 ELF 与 web 三件 |
+| 2026-12-06 | CR-0007 PR #12/main 验证：本地 `go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/check_docs.sh` / `bash scripts/build.sh`；PR #12 verify；main CI | 本地全部通过；API 单测覆盖 CA PEM 校验、CRLF 归一化、受管落盘、替换/清空/删除生命周期、目录外手动文件保护与审计不回显 PEM；PR #12 `verify` success；squash merge commit 3df637b；main CI `verify` success |
 
 （后续实测结果追加于此）
 
@@ -72,6 +73,7 @@
 
 | # | 事项 | 阻塞? |
 |---|---|---|
+| - | 下一功能版发版决策（CR-0007 需 release 后才可用于生产部署） | - |
 | - | 生产部署与上线复核 | - |
 
 ## 已完成里程碑
@@ -88,3 +90,4 @@
 - 2026-12-06：v0.2.1 发版完成：PR #6 squash 合并，main CI 与 release workflow 均 success，双平台附件已核实；本次为治理/发布基线发版，产品运行时代码与 v0.2.0 相同。
 - 2026-12-06：CR-0006 预设级 PostgreSQL CA 根证书路径经 PR #8 squash 合并；main CI success。
 - 2026-12-06：v0.3.0 发版完成：PR #10 squash 合并，main CI 与 release workflow 均 success，双平台附件已核实；CR-0006 已可用于生产部署。
+- 2026-12-06：CR-0007 WebUI CA PEM 上传经 PR #12 squash 合并；main CI success；功能尚未包含在任何 release 中。
