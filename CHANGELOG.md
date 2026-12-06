@@ -4,9 +4,13 @@
 
 ## Unreleased
 
+## v0.2.1 - 2026-12-06
+
 ### Governance
 
+- 建立测试/工具/构建产物生命周期治理；smoke/integration 对象强制带测试标识（CR-0004）。
 - 建立 main 分支保护、PR+CI 门禁、版本治理、文档权威与安全威胁模型治理（CR-0005）。
+- 仓库许可证明确为 LGPL-2.1-only；release workflow 增加 VERSION/tag 一致性检查。
 
 ## v0.2.0 - 2026-12-05
 
