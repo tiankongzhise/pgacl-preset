@@ -7,9 +7,9 @@
 
 | 项 | 值 |
 |---|---|
-| 阶段 | 实现/联调（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | **v0.2.0 已发版**；CR-0005 main 保护与治理加固已合并；待成品验收 |
-| 下一门 | 成品验收（用户验收 PRD §6 验收标准） |
+| 阶段 | 生产发布/部署（设计三门用户已批准跳过，证据 D-0001） |
+| 状态 | **v0.2.1 已发版**；用户实测暂未发现问题；待生产部署与上线复核 |
+| 下一门 | 生产部署与上线复核 |
 
 ## 外部可变事实索引
 
@@ -58,6 +58,9 @@
 | 2026-12-05 | CR-0004 本地验证：`go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/check_docs.sh` / `bash scripts/build.sh` | 全部通过；force-add exe 负例按预期失败；dist 只含本次最新双平台构建 |
 | 2026-12-05 | CR-0004 smokeclean 正向验证与直接只读复核 | active 项目清理成功；`.smoke` 删除；`pgacl_smoke_pgtest*` 与旧 `pgacl_aaa*` 对象数均为 0 |
 | 2026-12-05 | CR-0005 PR #4/main 验证：`ci/verify`、main CI、`bash scripts/check_docs.sh`、`go test ./...`、`go vet ./...`、`node --check web/app.js`、`bash scripts/build.sh`、`go run ./tooling/ghprotect -check` | PR #4 verify success；main commit 56b7c53 CI success；本地全部通过；main protection 复核 required_check=verify、approvals=0、enforce_admins=true、linear_history=true、force_push/deletion disabled |
+| 2026-12-06 | v0.2.1 release prep 本地验证：`python scripts/check_version.py --require-release` / `bash scripts/check_docs.sh` / `go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；Windows PE32+ 与 Linux ELF x86-64 产物生成成功 |
+| 2026-12-06 | v0.2.1 PR #6 与 main CI | PR #6 `verify` success；squash merge commit 43f97f3；main CI `verify` success |
+| 2026-12-06 | v0.2.1 release workflow + Release API/下载复核 | 成功：linux tar.gz 5259543B sha256 `bbd3f733f3a3d606d262a438ab00648fdc1dbddeca0f2ae717b2a698449b205e`；windows zip 5307525B sha256 `19ec9c29b4b9de108c1ad46aece91103f07d93df0c0ee3079cbbed02a4c61061`；Linux 包含静态 ELF 与 web 三件 |
 
 （后续实测结果追加于此）
 
@@ -65,7 +68,7 @@
 
 | # | 事项 | 阻塞? |
 |---|---|---|
-| - | 等待用户成品验收 | - |
+| - | 生产部署与上线复核 | - |
 
 ## 已完成里程碑
 
@@ -78,3 +81,4 @@
 - 2026-12-05：v0.2.0 发版完成：main CI 与 release workflow 均 success，双平台附件已核实。
 - 2026-12-05：CR-0004 测试与构建产物治理经 PR #3 squash 合并；smoke 命名、产物生命周期与 smokeclean 生效。
 - 2026-12-05：CR-0005 main 保护与治理加固经 PR #4 squash 合并；main protection、版本/License/信息权威/威胁模型/commit 与 AGENTS mutation 门禁生效。
+- 2026-12-06：v0.2.1 发版完成：PR #6 squash 合并，main CI 与 release workflow 均 success，双平台附件已核实；本次为治理/发布基线发版，产品运行时代码与 v0.2.0 相同。
