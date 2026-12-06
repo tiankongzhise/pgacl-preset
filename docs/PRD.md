@@ -28,7 +28,8 @@
 ### 2.3 预设管理（超管连接组）
 
 字段：名称、host、port（默认 5432）、超管用户名、密码（加密存储，保存后不回显）、
-maintenance 库（默认 postgres）、sslmode（disable/prefer/require，默认 prefer）、
+maintenance 库（默认 postgres）、sslmode（disable/prefer/require/verify-ca/verify-full，默认 prefer）、
+CA 根证书路径（可选，供 pgacl 服务器到 PG 的管理连接在 verify-ca/verify-full 时验证服务器证书）、
 数据库前缀（默认 `pgacl_`）。
 操作：增删改查 + 「测试连接」。
 删除预设的前置条件：其下无 active 项目，且无 active agent token（used/expired/revoked 历史记录不阻断）。

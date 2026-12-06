@@ -11,6 +11,7 @@
 | PEM 密钥 | `pgacl.pem` 或 `PGACL_KEY_PATH` | 与 SQLite 同时泄漏可解密密码 |
 | SQLite 账本 | `pgacl.db` / smoke 账本 | 含项目、账号、审计、token hash |
 | agent token | 明文只创建时展示；SQLite 只存 SHA-256 hash | 泄漏可在有效期内 provisioning/feedback |
+| PG CA 根证书路径/文件 | preset `sslrootcert` 与服务器 PEM 文件 | 被篡改可使 verify-ca/verify-full 信任错误服务器 |
 | GitHub token | Windows 凭据管理器 `github-tk` | 泄漏可操作 GitHub 仓库/API |
 | 审计/日志 | SQLite/运行日志 | 可泄露主机、项目、账号命名等元数据 |
 
@@ -31,6 +32,7 @@
 | 误删非本工具 PG 对象 | SQLite 登记 + 预设前缀 + pgadmin 边界校验 |
 | agent token 被暴力猜测/复用 | 高熵 token、hash 存储、10-120 分钟有效期、一次性 provisioning、吊销、限流、审计 |
 | Web/API 泄漏内部连接信息 | 公开 contract 不泄露 preset/host/密码；provisioning 成功只返回申请账号 |
+| CA 根证书被替换 | CA 文件 root 拥有、只读；preset 路径仅管理员 API/UI 可改；agent contract 不暴露服务器本地路径 |
 | GitHub token 写入 remote/日志 | SSH-first remote；token 只允许 API 内存使用，不入仓不打印 |
 | 测试对象误当生产数据 | smoke 对象强制 `pgacl_smoke_pgtest` 标识；账本先清理再删沙箱 |
 

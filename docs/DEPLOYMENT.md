@@ -75,7 +75,17 @@ server {
 
 `PGACL_ADDR` 保持 `127.0.0.1:8080` 只监听回环。无域名内网使用至少应限制访问来源（防火墙/安全组）。
 
-## 5. 备份与恢复
+## 5. PostgreSQL SSL CA（可选）
+
+如果使用 `verify-ca`/`verify-full` 连接云 PostgreSQL，把云厂商 CA PEM 放到 pgacl 服务器，例如：
+
+```bash
+install -m 0644 -o root -g root aliyun-rds-ca.pem /opt/pgacl-preset/aliyun-rds-ca.pem
+```
+
+然后在 WebUI 预设的「CA 根证书路径」填写该绝对路径（示例 `/opt/pgacl-preset/aliyun-rds-ca.pem`）。CA 是公钥证书不是密码，但不应允许运行用户以外的账号随意改写。该文件不属于 `pgacl.db`/`pgacl.pem` 的秘密备份；恢复或迁移后按云厂商证书重新放置即可。
+
+## 6. 备份与恢复
 
 **备份 = 两个文件，缺一不可**：`pgacl.db`（全部业务数据）+ `pgacl.pem`（解密钥匙）。
 
@@ -86,7 +96,7 @@ cp pgacl.db pgacl.pem /backup/pgacl-$(date +%F)/
 
 恢复：文件放回原目录重启即可。**只恢复 db 没有 pem = 预设密码全部不可用**（需逐个重新录入）。
 
-## 6. 升级
+## 7. 升级
 
 ```bash
 systemctl stop pgacl-preset
@@ -97,7 +107,7 @@ systemctl start pgacl-preset
 
 db/pem 不受影响；schema 自动迁移（`store` 启动时执行幂等 DDL）。静态资产已带 `Cache-Control: no-cache`，用户浏览器**无需**强刷即自动拿到新前端。
 
-## 7. 环境变量全表
+## 8. 环境变量全表
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
@@ -109,7 +119,7 @@ db/pem 不受影响；schema 自动迁移（`store` 启动时执行幂等 DDL）
 | `PGACL_ADMIN_PASSWORD` | — | 设置则**每次启动重置**管理员密码（排障用，平时勿设） |
 | `PGACL_LOG_PATH` | `<exe目录>/pgacl.log` | 运行日志文件路径 |
 
-## 5.5 日志与审计
+## 9. 日志与审计
 
 - **运行日志**：双写 stderr 与 `pgacl.log`（0600 追加）。含每个 API 请求的方法/路径/状态/耗时/IP，
   以及每次云端 PG 操作（建库/授权/核查等）的耗时——「本地慢还是云端慢」看这两类行即可定位。
@@ -119,7 +129,7 @@ db/pem 不受影响；schema 自动迁移（`store` 启动时执行幂等 DDL）
   UI 审计页出现黄色警告卡，点「导回审计库」事务性导回并清空文件。
   备份建议把 `pgacl.log` 一并纳入（非必需，但安全审计需要）。
 
-## 8. 排障速查
+## 10. 排障速查
 
 | 症状 | 排查 |
 |---|---|

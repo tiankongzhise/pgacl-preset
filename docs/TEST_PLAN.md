@@ -7,8 +7,8 @@
 | secrets | 加解密 roundtrip；错误密钥解密失败；篡改密文解密失败（GCM） |
 | keymgr | 生成 PEM 可重载、权限位、内容 32 字节；已存在时不覆盖 |
 | store | migration 幂等（连跑两次）；preset/project/account/grant CRUD；唯一约束 |
-| pgadmin | 项目名/前缀校验拒绝非法输入；边界校验拒绝无前缀对象；授权 SQL 生成（dry-run 字符串断言） |
-| api | 登录失败 401/成功 cookie；未鉴权 401；change-password 错误旧密码 400；agent contract/token/provision 校验/feedback/限流（httptest） |
+| pgadmin | 项目名/前缀校验拒绝非法输入；边界校验拒绝无前缀对象；授权 SQL 生成（dry-run 字符串断言）；DSN 正确携带/省略 `sslrootcert`，Windows 路径、空格、反斜杠与引号经 lib/pq 解析 roundtrip |
+| api | 登录失败 401/成功 cookie；未鉴权 401；change-password 错误旧密码 400；preset `sslrootcert` 创建/更新/回读与非法控制字符/超长拒绝；agent contract/token/provision 校验/feedback/限流（httptest） |
 | store(agent) | token hash 保存、过期/吊销不可消费、并发消费仅一次成功、feedback pending/valid/rejected 落库 |
 
 ## 2. 真实联调（手工脚本化，阿里云 RDS，全部经本工具 API）
@@ -40,6 +40,7 @@
 | I18 | agent custom 默认权限 | custom account 的 default_grants 对之后由 `<db>_admin` 创建的新表生效；既有表不被授权 |
 | I19 | agent feedback | token 可提交 feedback；WebUI 可见；valid 标记成功；rejected 无理由被拒、有理由成功且处理人/时间/理由可见 |
 | I20 | token revoke/expire | revoke 后 provisioning 403、feedback 403；过期后 410；删除有 active token 的 preset 返回 409 |
+| I21 | preset CA 根证书路径 | WebUI/API 可保存并回显 `sslrootcert`；`sslmode=require` 且路径不存在时连接行为符合 lib/pq（不因冗余 rootcert 失败）；RDS 开启 SSL 后，`verify-full` + 正确 CA 路径测试连接成功（依赖云平台配置，单独标注） |
 
 ## 3. 构建验证
 

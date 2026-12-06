@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### Added
+
+- 预设级 PostgreSQL CA 根证书路径（`sslrootcert`）：WebUI/API 可配置并在 `verify-ca`/`verify-full` 管理连接中使用（CR-0006）。
+
+### Fixed
+
+- PostgreSQL keyword/value 连接串按连接串语法转义，避免密码或 Windows CA 路径中的反斜杠/引号被 SQL literal 形式错误编码。
+
 ## v0.2.1 - 2026-12-06
 
 ### Governance

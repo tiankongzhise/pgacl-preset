@@ -227,19 +227,20 @@ function openPresetModal(p) {
   const mdb = textInput(isEdit ? p.maintenance_db : 'postgres', 'postgres');
   const ssl = el('select', {}, ['prefer', 'require', 'disable', 'verify-ca', 'verify-full'].map(v =>
     el('option', { value: v, text: v, ...(isEdit && p.sslmode === v ? { selected: '' } : {}) })));
+  const sslrootcert = textInput(isEdit ? (p.sslrootcert || '') : '', '可选：/opt/pgacl-preset/aliyun-rds-ca.pem');
   const prefix = textInput(isEdit ? p.db_prefix : 'pgacl_', 'pgacl_');
   body.append(
     field('名称', name), field('主机', host), field('端口', port),
     field('超管用户名', su), field('超管密码', pw), field('维护库', mdb),
-    field('SSL 模式', ssl), field('数据库前缀', prefix),
-    el('div', { class: 'muted', text: '前缀用于识别本工具创建的数据库与角色；存在项目后不可修改。' }),
+    field('SSL 模式', ssl), field('CA 根证书路径', sslrootcert), field('数据库前缀', prefix),
+    el('div', { class: 'muted', text: 'CA 根证书路径用于 verify-ca/verify-full；建议填写 pgacl 服务器上的绝对路径，清空保存则移除显式路径并使用驱动默认 root.crt/PGSSLROOTCERT 行为。前缀用于识别本工具创建的数据库与角色；存在项目后不可修改。' }),
   );
   openModal(isEdit ? '编辑预设' : '新建预设', body, async () => {
     const payload = {
       name: name.value.trim(), host: host.value.trim(), port: +port.value,
       superuser: su.value.trim(), password: pw.value,
       maintenance_db: mdb.value.trim() || 'postgres',
-      sslmode: ssl.value, db_prefix: prefix.value.trim() || 'pgacl_',
+      sslmode: ssl.value, sslrootcert: sslrootcert.value.trim(), db_prefix: prefix.value.trim() || 'pgacl_',
     };
     if (isEdit) {
       await api('PUT', '/api/presets/' + p.id, payload);
@@ -282,6 +283,7 @@ async function renderPresetDetail(id) {
     el('dt', { text: '维护库' }), el('dd', { text: preset.maintenance_db }),
     el('dt', { text: '数据库前缀' }), el('dd', { text: preset.db_prefix }),
     el('dt', { text: 'SSL' }), el('dd', { text: preset.sslmode }),
+    el('dt', { text: 'CA 根证书' }), el('dd', { text: preset.sslrootcert || '未配置' }),
   ]);
   infoCard.appendChild(dl);
   const testResult = el('span', { class: 'muted' });
