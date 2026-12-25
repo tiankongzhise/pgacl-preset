@@ -8,7 +8,7 @@
 | 项 | 值 |
 |---|---|
 | 阶段 | 生产发布/部署（设计三门用户已批准跳过，证据 D-0001） |
-| 状态 | **v0.4.0 已发版**；CR-0007 WebUI CA PEM 上传已随 v0.4.0 可用于生产部署；待生产部署与上线复核 |
+| 状态 | **v0.5.0 已发版**；CR-0008 Agent WebUI 契约入口、使用指南、token 状态拆分与预设导航已随 v0.5.0 可用于生产部署；待生产部署与上线复核 |
 | 下一门 | 生产部署与上线复核 |
 
 ## 外部可变事实索引
@@ -69,6 +69,10 @@
 | 2026-12-07 | v0.4.0 release prep 本地验证：`python scripts/check_version.py --require-release` / `bash scripts/check_docs.sh` / `go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；Windows PE32+ 与 Linux ELF x86-64 产物生成成功 |
 | 2026-12-07 | v0.4.0 PR #14 与 main CI | PR #14 `verify` success；squash merge commit 268206e；main CI `verify` success |
 | 2026-12-07 | v0.4.0 release workflow + Release API/下载复核 | 成功：annotated tag v0.4.0 object `78b75a3` 解引用到 268206e；linux tar.gz 5273772B sha256 `b7c2ee0aa08ea690de86f8bae5f2433fb2f77e99af4d6dd005f7b5ca80788945`；windows zip 5320779B sha256 `bd014efd3c7511077324bf256453c725df6b5edaf899895bd4a80e06e2fd206e`；Linux 包含静态 ELF 与 web 三件；Windows zip 包含 exe 与 web 三件 |
+| 2026-12-25 | CR-0008 PR #16/main 验证：本地 `go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/check_docs.sh` / `bash scripts/build.sh` / `python scripts/check_prepush.py`；浏览器 smoke；PR #16 verify；main CI | 本地全部通过；浏览器 smoke 验证契约地址、指南生成、used+valid 状态拆分、顶部预设导航与 token 预设跳转；PR #16 `verify` success；squash merge commit 94ff469；main CI `verify` success |
+| 2026-12-25 | v0.5.0 release prep 本地验证：`python scripts/check_version.py --require-release` / `bash scripts/check_docs.sh` / `go test ./...` / `go vet ./...` / `node --check web/app.js` / `bash scripts/build.sh` | 全部通过；Windows PE32+ 与 Linux ELF x86-64 产物生成成功 |
+| 2026-12-25 | v0.5.0 PR #17 与 main CI | PR #17 `verify` success；squash merge commit eae6dc1；main CI `verify` success |
+| 2026-12-25 | v0.5.0 release workflow + Release API/下载复核 | 成功：annotated tag v0.5.0 object `ce17aaf` 解引用到 eae6dc1；linux tar.gz 5275545B sha256 `d5dab22ad27fbe2ea70f2b3136043f504019ea3928ad1eed63dd8965fd98780e`；windows zip 5323221B sha256 `df06162e1dbe0edcd16761b4186ed78b3ff7cd6beba640bbf2d862b428aad247`；Linux 包含静态 ELF 与 web 三件；Windows zip 包含 exe 与 web 三件 |
 
 （后续实测结果追加于此）
 
@@ -94,3 +98,5 @@
 - 2026-12-06：v0.3.0 发版完成：PR #10 squash 合并，main CI 与 release workflow 均 success，双平台附件已核实；CR-0006 已可用于生产部署。
 - 2026-12-06：CR-0007 WebUI CA PEM 上传经 PR #12 squash 合并；main CI success。
 - 2026-12-07：v0.4.0 发版完成：PR #14 squash 合并，main CI 与 release workflow 均 success，双平台附件已核实；CR-0007 已可用于生产部署。
+- 2026-12-25：CR-0008 Agent WebUI 契约入口、使用指南、token 状态拆分与预设导航经 PR #16 squash 合并；main CI success。
+- 2026-12-25：v0.5.0 发版完成：PR #17 squash 合并，main CI 与 release workflow 均 success，双平台附件已核实；CR-0008 已可用于生产部署。
