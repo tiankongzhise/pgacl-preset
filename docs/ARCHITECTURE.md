@@ -71,6 +71,7 @@ agent_feedback(id, token_id REFERENCES agent_tokens(id), requester,
 
 - token 明文形如 `pgacl_at_` + 32 字节随机值 base64url；只保存 SHA-256 hex。明文只在创建响应展示一次。
 - `used_at` 通过单条条件 UPDATE 原子写入，保证同一 token 并发 provisioning 只能成功消费一次。
+- 管理员 token API 保留兼容聚合 `status`（`active`/`used`/`expired`/`revoked`），并追加两个独立维度：`usage_status`（`unused`/`used`，只表示 provisioning 是否消费）与 `validity_status`（`valid`/`expired`/`revoked`，只表示 token 自身是否未过期且未吊销；revoked 优先于 expired）。
 - `preset_id` 故意不做硬 FK；创建时快照 `preset_name`，preset 删除由应用层阻止 active token 存在。
 - feedback 状态机：`pending` → `valid` / `rejected`；rejected 必须带 `resolution_reason`（最长 500 字）。
 
@@ -208,8 +209,8 @@ ACL 实测 `{pg_database_owner=UC/…, <db>_admin=UC/…, <db>_ro=U/…}`——�
 | DELETE /api/accounts/{id} | custom 限定；admin/readonly 不可单独删 |
 | POST /api/accounts/{id}/reset-password | ALTER ROLE PASSWORD + 更新库 |
 | GET/PUT /api/accounts/{id}/grants | custom 的矩阵读写 |
-| GET/POST /api/agent-tokens | 管理员 token 列表/创建；创建响应唯一一次含明文 |
-| POST /api/agent-tokens/{id}/revoke | 吊销 active token |
+| GET/POST /api/agent-tokens | 管理员 token 列表/创建；创建响应唯一一次含明文；列表/创建响应含独立 `usage_status` 与 `validity_status`，并保留兼容聚合 `status` |
+| POST /api/agent-tokens/{id}/revoke | 吊销未使用且仍有效的 token（兼容聚合状态为 active） |
 | GET /api/agent/contract | 公开 machine-readable contract；不泄露内部状态 |
 | POST /api/agent/provision | Bearer token 一次性创建项目；成功返回本次申请账号凭据 |
 | POST /api/agent/feedback | Bearer token 提交能力缺口；active/used 可提交，不消耗 token |

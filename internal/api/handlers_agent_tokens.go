@@ -10,24 +10,28 @@ import (
 )
 
 type agentTokenOut struct {
-	ID          int64  `json:"id"`
-	PresetID    int64  `json:"preset_id"`
-	PresetName  string `json:"preset_name"`
-	ProjectName string `json:"project_name"`
-	Note        string `json:"note"`
-	Status      string `json:"status"`
-	ExpiresAt   string `json:"expires_at"`
-	UsedAt      string `json:"used_at"`
-	RevokedAt   string `json:"revoked_at"`
-	CreatedAt   string `json:"created_at"`
-	CreatedBy   string `json:"created_by"`
-	Token       string `json:"token,omitempty"`
+	ID             int64  `json:"id"`
+	PresetID       int64  `json:"preset_id"`
+	PresetName     string `json:"preset_name"`
+	ProjectName    string `json:"project_name"`
+	Note           string `json:"note"`
+	Status         string `json:"status"`
+	UsageStatus    string `json:"usage_status"`
+	ValidityStatus string `json:"validity_status"`
+	ExpiresAt      string `json:"expires_at"`
+	UsedAt         string `json:"used_at"`
+	RevokedAt      string `json:"revoked_at"`
+	CreatedAt      string `json:"created_at"`
+	CreatedBy      string `json:"created_by"`
+	Token          string `json:"token,omitempty"`
 }
 
 func toAgentTokenOut(t *store.AgentToken) agentTokenOut {
+	now := time.Now().UTC()
 	return agentTokenOut{
 		ID: t.ID, PresetID: t.PresetID, PresetName: t.PresetName, ProjectName: t.ProjectName,
-		Note: t.Note, Status: agentTokenStatus(t, time.Now().UTC()), ExpiresAt: formatAgentTime(t.ExpiresAt),
+		Note: t.Note, Status: agentTokenStatus(t, now), UsageStatus: agentTokenUsageStatus(t),
+		ValidityStatus: agentTokenValidityStatus(t, now), ExpiresAt: formatAgentTime(t.ExpiresAt),
 		UsedAt: formatAgentNullTime(t.UsedAt), RevokedAt: formatAgentNullTime(t.RevokedAt),
 		CreatedAt: formatAgentTime(t.CreatedAt), CreatedBy: t.CreatedBy,
 	}

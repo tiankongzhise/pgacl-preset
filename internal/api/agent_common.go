@@ -39,6 +39,23 @@ func agentTokenStatus(t *store.AgentToken, now time.Time) string {
 	return "active"
 }
 
+func agentTokenUsageStatus(t *store.AgentToken) string {
+	if t.UsedAt.Valid {
+		return "used"
+	}
+	return "unused"
+}
+
+func agentTokenValidityStatus(t *store.AgentToken, now time.Time) string {
+	if t.RevokedAt.Valid {
+		return "revoked"
+	}
+	if !t.ExpiresAt.After(now) {
+		return "expired"
+	}
+	return "valid"
+}
+
 type agentTokenRejection struct {
 	status int
 	msg    string

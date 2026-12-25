@@ -8,7 +8,7 @@
 | keymgr | 生成 PEM 可重载、权限位、内容 32 字节；已存在时不覆盖 |
 | store | migration 幂等（连跑两次）；preset/project/account/grant CRUD；唯一约束 |
 | pgadmin | 项目名/前缀校验拒绝非法输入；边界校验拒绝无前缀对象；授权 SQL 生成（dry-run 字符串断言）；DSN 正确携带/省略 `sslrootcert`，Windows 路径、空格、反斜杠与引号经 lib/pq 解析 roundtrip |
-| api | 登录失败 401/成功 cookie；未鉴权 401；change-password 错误旧密码 400；preset `sslrootcert` 创建/更新/回读与非法控制字符/超长拒绝；CA PEM 上传格式校验、受管落盘、替换/清空/删除生命周期、手动目录外文件不误删、响应/审计不回显 PEM；agent contract/token/provision 校验/feedback/限流（httptest） |
+| api | 登录失败 401/成功 cookie；未鉴权 401；change-password 错误旧密码 400；preset `sslrootcert` 创建/更新/回读与非法控制字符/超长拒绝；CA PEM 上传格式校验、受管落盘、替换/清空/删除生命周期、手动目录外文件不误删、响应/审计不回显 PEM；agent contract/token/provision 校验/feedback/限流（httptest）；token 响应拆分 `usage_status`/`validity_status` 且覆盖 used+expired/revoked 组合 |
 | store(agent) | token hash 保存、过期/吊销不可消费、并发消费仅一次成功、feedback pending/valid/rejected 落库 |
 
 ## 2. 真实联调（手工脚本化，阿里云 RDS，全部经本工具 API）
@@ -42,6 +42,8 @@
 | I20 | token revoke/expire | revoke 后 provisioning 403、feedback 403；过期后 410；删除有 active token 的 preset 返回 409 |
 | I21 | preset CA 根证书路径 | WebUI/API 可保存并回显 `sslrootcert`；`sslmode=require` 且路径不存在时连接行为符合 lib/pq（不因冗余 rootcert 失败）；RDS 开启 SSL 后，`verify-full` + 正确 CA 路径测试连接成功（依赖云平台配置，单独标注） |
 | I22 | preset CA PEM 上传 | WebUI 选择合法 PEM 后随预设一步保存；`sslrootcert` 自动指向受管 ca/ 文件且内容一致；非法 PEM/私钥/坏 X.509/超大文件被拒；替换上传与清空后旧受管文件消失；删除预设后文件消失；手动目录外 CA 文件不被误删；RDS `verify-full` 实测仍按 I21 单独标注 |
+| I23 | Agent WebUI 契约入口与使用指南 | `#/agent` 显示与当前浏览器 origin 一致的完整契约地址并可复制；创建 token 后点击「生成 agent 使用指南」可见包含契约 URL、token、provisioning/feedback 调用方式、一次性语义与安全提醒的完整文字；关闭后无法再看明文/指南 |
+| I24 | Agent token 状态拆分与导航 | token 表格分列使用状态/有效状态；used 不使用绿色有效徽标，used+valid 与 expired/revoked 可区分；顶栏「超管预设」可从 Agent 返回 `#/presets`；token 行内预设名可跳转对应 `#/presets/{id}` |
 
 ## 3. 构建验证
 
