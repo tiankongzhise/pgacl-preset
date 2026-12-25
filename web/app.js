@@ -64,7 +64,7 @@ function copyText(text) {
 }
 
 // ---------- 弹窗 ----------
-function openModal(title, bodyNode, onOk, okLabel, cancelLabel) {
+function openModal(title, bodyNode, onOk, okLabel, cancelLabel, modalClass) {
   $('#modal-title').textContent = title;
   const body = $('#modal-body');
   body.innerHTML = '';
@@ -72,6 +72,7 @@ function openModal(title, bodyNode, onOk, okLabel, cancelLabel) {
   $('#modal-error').classList.add('hidden');
   $('#modal-ok').textContent = okLabel || '确定';
   $('#modal-cancel').textContent = cancelLabel || '取消';
+  $('#modal').className = modalClass || '';
   $('#modal-mask').classList.remove('hidden');
   return new Promise((resolve) => {
     $('#modal-ok').onclick = async () => {
@@ -874,15 +875,37 @@ async function buildGrantsCard(projectID, account, tables, dbName) {
 }
 
 // ---------- Agent token 与反馈 ----------
-function agentStatusBadge(status) {
-  const cls = {
-    active: 'active', used: 'readonly', expired: 'warn', revoked: 'error',
-    pending: 'warn', valid: 'active', rejected: 'error',
-  }[status] || 'custom';
-  const text = {
-    active: 'active', used: 'used', expired: 'expired', revoked: 'revoked',
-    pending: '待处理', valid: '有效', rejected: '已拒绝',
-  }[status] || status;
+function feedbackStatusBadge(status) {
+  const cls = { pending: 'warn', valid: 'active', rejected: 'error' }[status] || 'custom';
+  const text = { pending: '待处理', valid: '有效', rejected: '已拒绝' }[status] || status;
+  return el('span', { class: 'badge ' + cls, text });
+}
+
+function agentContractURL() {
+  return location.origin + '/api/agent/contract';
+}
+
+function tokenUsageStatus(t) {
+  if (t.usage_status) return t.usage_status;
+  return t.used_at ? 'used' : 'unused';
+}
+
+function tokenValidityStatus(t) {
+  if (t.validity_status) return t.validity_status;
+  if (t.status === 'revoked') return 'revoked';
+  if (t.status === 'expired') return 'expired';
+  return 'valid';
+}
+
+function agentUsageBadge(status) {
+  const cls = status === 'used' ? 'neutral' : 'admin';
+  const text = status === 'used' ? '已使用' : '未使用';
+  return el('span', { class: 'badge ' + cls, text });
+}
+
+function agentValidityBadge(status) {
+  const cls = { valid: 'active', expired: 'warn', revoked: 'error' }[status] || 'custom';
+  const text = { valid: '有效', expired: '已过期', revoked: '已吊销' }[status] || status;
   return el('span', { class: 'badge ' + cls, text });
 }
 
@@ -898,9 +921,18 @@ async function renderAgent() {
   setBreadcrumb([{ text: 'Agent 接入' }]);
   const app = $('#app');
   app.innerHTML = '';
+  const contractURL = agentContractURL();
   app.appendChild(el('div', { class: 'card' }, [
     el('h2', { text: 'Agent 接入' }),
     el('div', { class: 'section-desc', text: '为受信任的自动化 agent 签发一次性、短时效、绑定预设的 provisioning token；并处理 agent 提交的能力缺口反馈。token 明文只在创建后展示一次。' }),
+    el('dl', { class: 'conninfo' }, [
+      el('dt', { text: '公开契约地址' }),
+      el('dd', {}, [el('a', { href: contractURL, target: '_blank', rel: 'noopener', text: contractURL })]),
+    ]),
+    el('div', { class: 'toolbar' }, [
+      el('button', { class: 'small', text: '复制契约地址', onclick: () => copyText(contractURL) }),
+      el('span', { class: 'muted', text: '该地址无需管理员登录；agent 应先读取它获取 machine-readable contract。' }),
+    ]),
   ]));
 
   const tokenCard = el('div', { class: 'card' });
@@ -914,6 +946,10 @@ async function renderAgent() {
     }),
     el('button', { text: '刷新', onclick: () => renderAgent() }),
   ]));
+  tokenCard.appendChild(el('div', {
+    class: 'section-desc',
+    text: '使用状态只表示 provisioning 是否已消费；有效状态只表示 token 是否未过期且未吊销。已使用不等于失效：feedback 在 token 仍有效时仍可提交，provisioning 仍只有一次。',
+  }));
   const tokenBox = el('div');
   tokenCard.appendChild(tokenBox);
   app.appendChild(tokenCard);
@@ -958,20 +994,120 @@ async function openAgentTokenCreate() {
     });
   }, '创建');
   if (created) {
-    showAgentTokenOnce(created.token);
+    showAgentTokenOnce(created);
     try { await renderAgent(); } catch (e) { toast(e.message, true); }
   }
 }
 
-function showAgentTokenOnce(token) {
+function buildAgentGuide(tokenInfo) {
+  const baseURL = location.origin;
+  const contractURL = agentContractURL();
+  const projectName = tokenInfo.project_name || '<choose_project_name>';
+  const projectRule = tokenInfo.project_name
+    ? `该 token 固定项目名为 ${tokenInfo.project_name}；请求中的 project_name 可省略或必须等于该值。`
+    : '该 token 未固定项目名；必须按契约规则填写 project_name（小写字母开头，仅小写字母/数字/下划线，2-41 字符）。';
+  return `pgacl-preset agent 使用指南
+
+注意：本指南包含一次性 access token 明文和数据库使用说明，请按秘密处理；只通过安全渠道交给受信任 agent，不要公开发送或提交到 git。
+
+服务地址：${baseURL}
+公开契约：GET ${contractURL}
+该契约无需管理员登录。必须先读取契约 JSON，并以其中的 contract_version、request_schema、response_schema 和错误语义为准。
+
+access token：
+${tokenInfo.token}
+
+token 有效期至：${tokenInfo.expires_at || '见创建时设置'}
+${projectRule}
+
+调用步骤：
+
+1. 获取 machine-readable contract
+
+GET ${contractURL}
+
+2. 创建项目数据库和账号
+
+POST ${baseURL}/api/agent/provision
+Authorization: Bearer ${tokenInfo.token}
+Content-Type: application/json
+
+请求示例（字段约束以第 1 步获取的 contract 为准）：
+{
+  "project_name": "${projectName}",
+  "requester": "your-agent-name",
+  "reason": "create isolated database for this task",
+  "access_request": {
+    "admin": true,
+    "readonly": true,
+    "custom_accounts": [
+      {
+        "label": "app",
+        "default_grants": {
+          "select": true,
+          "insert": true,
+          "update": false,
+          "delete": false
+        }
+      }
+    ]
+  }
+}
+
+access_request 中 admin/readonly/custom_accounts 至少申请一种。custom_accounts 最多 5 个；default_grants 只作用于之后由项目管理员在 public schema 创建的新表，不支持既有表授权。请按实际任务最小必要原则调整账号类型与权限，不要照抄不需要的权限。
+
+重要一次性语义：第一次通过格式、项目名、权限申请和 preset 可用性校验的 provisioning 请求就会消费 token；即使后续 PostgreSQL 创建失败，该 token 也不能再次用于 provisioning。成功响应只包含本次申请账号的用户名、密码和连接信息；这些密码必须按秘密保护。
+
+3. 能力不足时提交 feedback
+
+POST ${baseURL}/api/agent/feedback
+Authorization: Bearer ${tokenInfo.token}
+Content-Type: application/json
+
+请求示例：
+{
+  "requester": "your-agent-name",
+  "missing_capability": "missing capability name",
+  "need": "why this capability is needed",
+  "context": "optional context"
+}
+
+feedback 不消耗 token。已经用于 provisioning 但未过期、未吊销的 token 仍可提交 feedback；过期或吊销后不能使用。
+
+安全要求：
+- 只在 HTTPS 或受信内网中调用；不要在不可信明文网络发送 token 或数据库密码。
+- 不要在 requester、reason、feedback 中填写 token、数据库密码、PEM 密钥或其他秘密。
+- token 只能创建绑定 preset 下的一个新项目，不能查询、修改或删除既有项目，也不能登录 WebUI。`;
+}
+
+function showAgentTokenOnce(tokenInfo) {
+  const token = tokenInfo.token;
   const input = el('input', { type: 'text', readonly: '', value: token, class: 'mono' });
+  const guideArea = el('textarea', { rows: '18', readonly: '', class: 'mono' });
+  const guideWrap = el('div', { class: 'hidden', style: 'margin-top:12px' }, [
+    field('agent 使用指南（含 token 明文）', guideArea),
+    el('button', { text: '复制使用指南', onclick: () => copyText(guideArea.value) }),
+  ]);
+  const genGuideBtn = el('button', {
+    text: '生成 agent 使用指南',
+    onclick: () => {
+      guideArea.value = buildAgentGuide(tokenInfo);
+      guideWrap.classList.remove('hidden');
+      toast('使用指南已生成');
+    },
+  });
   const body = el('div', {}, [
-    el('div', { class: 'modal-warning', text: '这是 token 明文唯一一次展示。关闭后无法再次查看；请立即复制并通过安全渠道交给 agent。' }),
+    el('div', { class: 'modal-warning', text: '这是 token 明文唯一一次展示。关闭后无法再次查看；使用指南也包含 token 明文，请与 token 同级按秘密处理。' }),
     el('div', { style: 'margin-top:12px' }, [field('access token', input)]),
-    el('button', { text: '复制 token', onclick: () => copyText(token) }),
+    el('div', { class: 'toolbar' }, [
+      el('button', { text: '复制 token', onclick: () => copyText(token) }),
+      genGuideBtn,
+    ]),
+    guideWrap,
   ]);
   input.addEventListener('focus', () => input.select());
-  openModal('token 创建成功', body, async () => true, '我已保存');
+  guideArea.addEventListener('focus', () => guideArea.select());
+  openModal('token 创建成功', body, async () => true, '我已保存', undefined, 'wide');
 }
 
 function renderAgentTokenTable(box, tokens) {
@@ -983,11 +1119,14 @@ function renderAgentTokenTable(box, tokens) {
   const table = el('table');
   table.appendChild(el('thead', {}, [el('tr', {}, [
     el('th', { text: 'ID' }), el('th', { text: '预设' }), el('th', { text: '项目名限制' }),
-    el('th', { text: '状态' }), el('th', { text: '创建时间' }), el('th', { text: '过期时间' }),
+    el('th', { text: '使用状态' }), el('th', { text: '有效状态' }),
+    el('th', { text: '创建时间' }), el('th', { text: '过期时间' }),
     el('th', { text: '备注' }), el('th', { text: '操作' }),
   ])]));
   const tbody = el('tbody');
   for (const t of tokens) {
+    const usageStatus = tokenUsageStatus(t);
+    const validityStatus = tokenValidityStatus(t);
     const revokeBtn = el('button', {
       class: 'small danger', text: '吊销',
       onclick: async () => {
@@ -1001,13 +1140,14 @@ function renderAgentTokenTable(box, tokens) {
     });
     tbody.appendChild(el('tr', {}, [
       el('td', { text: String(t.id) }),
-      el('td', { text: t.preset_name || ('#' + t.preset_id) }),
+      el('td', {}, [el('a', { href: '#/presets/' + t.preset_id, text: t.preset_name || ('#' + t.preset_id) })]),
       el('td', { class: 'mono', text: t.project_name || '（agent 申请时填写）' }),
-      el('td', {}, [agentStatusBadge(t.status)]),
+      el('td', {}, [agentUsageBadge(usageStatus)]),
+      el('td', {}, [agentValidityBadge(validityStatus)]),
       el('td', { text: t.created_at }),
       el('td', { text: t.expires_at }),
       el('td', { text: t.note || '' }),
-      el('td', {}, t.status === 'active' ? [revokeBtn] : [el('span', { class: 'muted', text: '-' })]),
+      el('td', {}, usageStatus === 'unused' && validityStatus === 'valid' ? [revokeBtn] : [el('span', { class: 'muted', text: '-' })]),
     ]));
   }
   table.appendChild(tbody);
@@ -1052,7 +1192,7 @@ function renderAgentFeedbackTable(box, feedback) {
       el('td', { class: 'mono', text: f.missing_capability }),
       el('td', { text: f.need }),
       el('td', { text: f.context || '-' }),
-      el('td', {}, [agentStatusBadge(f.status)]),
+      el('td', {}, [feedbackStatusBadge(f.status)]),
       el('td', { text: handled || '-' }),
       el('td', {}, f.status === 'pending' ? [validBtn, ' ', rejectBtn] : [el('span', { class: 'muted', text: '-' })]),
     ]));

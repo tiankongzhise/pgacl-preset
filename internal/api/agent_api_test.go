@@ -1,6 +1,7 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -154,6 +155,21 @@ func TestAgentTokenAdminAPI(t *testing.T) {
 	if strings.Contains(string(b), plaintext) || strings.Contains(string(b), "token_hash") {
 		t.Fatal("token 列表泄露明文或 hash")
 	}
+	var tokenList []struct {
+		ID             int64  `json:"id"`
+		Status         string `json:"status"`
+		UsageStatus    string `json:"usage_status"`
+		ValidityStatus string `json:"validity_status"`
+	}
+	if err := json.Unmarshal(b, &tokenList); err != nil {
+		t.Fatal(err)
+	}
+	if len(tokenList) != 1 || tokenList[0].ID != id {
+		t.Fatalf("token 列表内容异常: %+v", tokenList)
+	}
+	if tokenList[0].Status != "active" || tokenList[0].UsageStatus != "unused" || tokenList[0].ValidityStatus != "valid" {
+		t.Fatalf("active token 状态维度异常: %+v", tokenList[0])
+	}
 	tok, err := st.GetAgentToken(id)
 	if err != nil {
 		t.Fatal(err)
@@ -170,6 +186,21 @@ func TestAgentTokenAdminAPI(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("吊销 active token 应 200，实际 %d", res.StatusCode)
 	}
+	res, err = c.Get(srv.URL + "/api/agent-tokens")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("吊销后列表应 200，实际 %d", res.StatusCode)
+	}
+	if err := json.Unmarshal(b, &tokenList); err != nil {
+		t.Fatal(err)
+	}
+	if len(tokenList) != 1 || tokenList[0].UsageStatus != "unused" || tokenList[0].ValidityStatus != "revoked" {
+		t.Fatalf("revoked token 状态维度异常: %+v", tokenList)
+	}
 	res, err = c.Post(srv.URL+"/api/agent-tokens/"+jsonNumber(id)+"/revoke", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -177,6 +208,38 @@ func TestAgentTokenAdminAPI(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusConflict {
 		t.Fatalf("重复吊销应 409，实际 %d", res.StatusCode)
+	}
+}
+
+func TestAgentTokenStatusDimensions(t *testing.T) {
+	now := time.Now().UTC()
+	future := now.Add(time.Hour)
+	past := now.Add(-time.Hour)
+	nullTime := func(tm time.Time) sql.NullTime {
+		return sql.NullTime{Time: tm, Valid: true}
+	}
+	cases := []struct {
+		name         string
+		token        store.AgentToken
+		wantStatus   string
+		wantUsage    string
+		wantValidity string
+	}{
+		{name: "active unused", token: store.AgentToken{ExpiresAt: future}, wantStatus: "active", wantUsage: "unused", wantValidity: "valid"},
+		{name: "used still valid", token: store.AgentToken{ExpiresAt: future, UsedAt: nullTime(now)}, wantStatus: "used", wantUsage: "used", wantValidity: "valid"},
+		{name: "expired unused", token: store.AgentToken{ExpiresAt: past}, wantStatus: "expired", wantUsage: "unused", wantValidity: "expired"},
+		{name: "used expired", token: store.AgentToken{ExpiresAt: past, UsedAt: nullTime(now.Add(-2 * time.Hour))}, wantStatus: "used", wantUsage: "used", wantValidity: "expired"},
+		{name: "revoked expired", token: store.AgentToken{ExpiresAt: past, RevokedAt: nullTime(now)}, wantStatus: "revoked", wantUsage: "unused", wantValidity: "revoked"},
+		{name: "used revoked", token: store.AgentToken{ExpiresAt: future, UsedAt: nullTime(now), RevokedAt: nullTime(now)}, wantStatus: "revoked", wantUsage: "used", wantValidity: "revoked"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out := toAgentTokenOut(&tc.token)
+			if out.Status != tc.wantStatus || out.UsageStatus != tc.wantUsage || out.ValidityStatus != tc.wantValidity {
+				t.Fatalf("状态维度错误: got status=%s usage=%s validity=%s, want %s/%s/%s",
+					out.Status, out.UsageStatus, out.ValidityStatus, tc.wantStatus, tc.wantUsage, tc.wantValidity)
+			}
+		})
 	}
 }
 

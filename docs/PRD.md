@@ -57,11 +57,12 @@ CA 根证书（可选，供 pgacl 服务器到 PG 的管理连接在 verify-ca/v
 ### 2.6 Agent 一次性开通与能力反馈
 
 - 管理员在 WebUI「Agent」页创建一次性 access token：绑定 preset，有效期 10–120 分钟，可选固定项目名与备注；明文只展示一次，SQLite 只保存 SHA-256 hash。
-- agent 可无需登录查询 `GET /api/agent/contract` 获取机器可读契约；契约只描述调用方式与能力，不泄露 preset、host、项目或 token 状态。
+- WebUI「Agent」页展示当前访问 origin 下的完整公开契约地址 `<origin>/api/agent/contract` 并提供复制；agent 可无需登录查询该地址获取机器可读契约；契约只描述调用方式与能力，不泄露 preset、host、项目或 token 状态。
+- token 创建成功弹窗提供「生成 agent 使用指南」：生成可复制给 agent 的完整文字，包含契约地址、明文 token、provisioning/feedback 调用方式、一次性语义与安全提醒；指南只存在于该次弹窗/剪贴板，服务端不保存。
 - agent 按契约调用 `POST /api/agent/provision`：可申请 admin、readonly 和最多 5 个自定义账号；自定义账号只支持未来由项目管理员在 public schema 创建的新表默认权限，不支持既有表授权。
 - token 通过请求校验后第一次 provisioning 即原子消费；即使后续 PG provisioning 失败也不复原。成功响应只返回本次申请账号的用户名/密码和连接信息。
 - agent 可用 active 或已用于 provisioning 但未过期/未吊销的 token 调用 `POST /api/agent/feedback` 提交能力缺口；feedback 不消耗 token。
-- WebUI「Agent」页展示 token 状态并支持吊销 active token；展示 feedback，管理员可标记 `valid` 或 `rejected`，拒绝必须填写最长 500 字理由。
+- WebUI「Agent」页把 token 的「使用状态」（unused/used）与「有效状态」（valid/expired/revoked）分开展示，并支持吊销未使用且仍有效的 token；token 行内预设名可跳转对应预设详情页；展示 feedback，管理员可标记 `valid` 或 `rejected`，拒绝必须填写最长 500 字理由。
 
 ## 3. 页面清单（前端 hash 路由）
 
@@ -71,7 +72,7 @@ CA 根证书（可选，供 pgacl 服务器到 PG 的管理连接在 verify-ca/v
 | `#/presets` | 预设列表 + 新建/编辑弹窗 | 空态引导；密码字段编辑时留空=不变 |
 | `#/presets/:id` | 预设详情（连接信息+项目列表+新建项目） | 测试连接结果显示 |
 | `#/projects/:id` | 项目详情（账号/表/授权矩阵） | 加载/空/错误态 |
-| `#/agent` | Agent token 与 feedback 管理 | token 明文创建后仅展示一次；rejected 必填理由 |
+| `#/agent` | Agent token 与 feedback 管理 | 显示公开契约地址；token 明文创建后仅展示一次并可生成使用指南；使用/有效状态分列；rejected 必填理由 |
 
 ## 4. API 概览（详见 ARCHITECTURE §6）
 
@@ -129,4 +130,5 @@ schema 的应用不受本工具保护：其表不出现在授权矩阵中，`_ro
 6. 删除项目后其库与角色全部消失，其他对象不受影响。
 7. Linux amd64 二进制交叉编译成功（`file` 验证 ELF）。
 8. 预设表单可一步上传合法 CA PEM；非法 PEM/私钥/坏 X.509/超大文件被拒绝；替换、清空或删除预设时旧受管 CA 文件按生命周期清理，受管目录外手动文件不受影响。
-9. Agent：公开契约无需登录且不泄露内部状态；token 只存 hash、10–120 分钟边界生效、一次性并发消费；revoke/expire/reuse 错误语义正确；feedback 可落库并可在 WebUI/API 标记 valid/rejected（rejected 必填理由）。
+9. Agent：公开契约无需登录且不泄露内部状态；WebUI 可显示/复制完整契约地址；token 创建后可生成含契约地址与 token 的使用指南；token 只存 hash、10–120 分钟边界生效、一次性并发消费；revoke/expire/reuse 错误语义正确；feedback 可落库并可在 WebUI/API 标记 valid/rejected（rejected 必填理由）。
+10. Agent WebUI：token 使用状态与有效状态分列，used 不表示 token 已失效；顶部导航可从 Agent 返回超管预设列表，token 行内预设名可跳转对应预设详情页。
