@@ -4,6 +4,20 @@
 
 ## Unreleased
 
+## v0.5.0 - 2026-12-25
+
+### Added
+
+- Agent 页面展示可复制的公开契约地址；创建一次性 token 后可生成包含契约 URL、token、provision/feedback 示例与安全提醒的完整 agent 使用指南（CR-0008）。
+
+### Changed
+
+- Agent token 状态拆分为使用状态与有效状态；管理 API 保留兼容 `status` 并新增 `usage_status` / `validity_status`，避免单一绿色 `used` 状态混淆 provisioning 消费与 token 自身有效性（CR-0008）。
+
+### Fixed
+
+- 顶部导航新增「超管预设」入口，Agent token 列表中的预设名可直接跳转对应预设详情，改善多预设下的来回导航（CR-0008）。
+
 ## v0.4.0 - 2026-12-07
 
 ### Added
